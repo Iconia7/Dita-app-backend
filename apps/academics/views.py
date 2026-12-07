@@ -17,6 +17,26 @@ from .serializers import (
 from .utils import scrape_portal
 
 
+def normalize_course_codes(raw_codes):
+    """Uppercase codes and strip ALL whitespace so 'nur 422' matches the stored 'NUR422'."""
+    codes = []
+    for code in raw_codes:
+        cleaned = "".join(str(code).split()).upper()
+        if cleaned and cleaned not in codes:
+            codes.append(cleaned)
+    return codes
+
+
+def exams_matching_codes(codes):
+    """Return exams whose course code starts with any of the given (normalized) codes, ordered by date."""
+    query = Q()
+    for code in codes:
+        query |= Q(course_code__istartswith=code)
+    if not query:
+        return Exam.objects.none()
+    return Exam.objects.filter(query).order_by("date")
+
+
 class ExamViewSet(viewsets.ReadOnlyModelViewSet):
     """ViewSet for listing and retrieving exams, with support for filtering by course codes provided as query parameters."""
 
@@ -29,12 +49,7 @@ class ExamViewSet(viewsets.ReadOnlyModelViewSet):
         """Override the get_queryset method to allow filtering exams by course codes provided as query parameters."""
         codes_param = self.request.query_params.get("codes")
         if codes_param:
-            codes_list = [c.strip().upper().replace(" ", "") for c in codes_param.split(",")]
-            query = Q()
-            for code in codes_list:
-                if code:
-                    query |= Q(course_code__istartswith=code)
-            return Exam.objects.filter(query).order_by("date")
+            return exams_matching_codes(normalize_course_codes(codes_param.split(",")))
         return Exam.objects.none()
 
 
@@ -135,13 +150,7 @@ def public_exam_search(request):
     exams = []
     query = request.GET.get("codes", "")
     if query:
-        codes_list = [c.strip().upper() for c in query.split(",")]
-        db_query = Q()
-        for code in codes_list:
-            if code:
-                db_query |= Q(course_code__istartswith=code)
-        if db_query:
-            exams = Exam.objects.filter(db_query).order_by("date")
+        exams = exams_matching_codes(normalize_course_codes(query.split(",")))
     return render(request, "exam_search.html", {"exams": exams})
 
 
@@ -184,13 +193,15 @@ def portal_sync_exams(request):
     if isinstance(codes, dict) and "error" in codes:
         return Response(codes, status=status.HTTP_400_BAD_REQUEST)
 
-    unit_codes = [c.strip().upper().replace(' ', '') for c in codes]
-    matched_exams = Exam.objects.filter(course_code__in=unit_codes)
+    unit_codes = normalize_course_codes(codes)
+    # Use the same prefix matching as the public search page so the count shown
+    # in the sync dialog equals the number of exams on the page it redirects to.
+    matched_exams = list(exams_matching_codes(unit_codes))
     serializer = ExamSerializer(matched_exams, many=True)
 
     return Response({
         "count": len(matched_exams),
-        "codes_found": list(set(unit_codes)),
+        "codes_found": unit_codes,
         "exams": serializer.data
     })
 

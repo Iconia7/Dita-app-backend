@@ -1,496 +1,1182 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#0F172A">
     <title>DITA Exam Timetable</title>
     <link rel="icon" type="image/png" href="/static/favicon.png">
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800&display=swap" rel="stylesheet">
-    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap"
+        rel="stylesheet">
     <style>
-        :root { 
-            /* Matches Flutter AppTheme.lightTheme */
-            --primary: #003366;       /* DITA Blue */
-            --primary-dark: #0F172A;  /* Midnight Navy */
-            --accent: #FFD700;        /* DITA Gold */
-            --bg: #F5F7FA;            /* App Background */
-            --card-bg: #FFFFFF;
-            --text-main: #1E293B;     /* Slate 800 */
-            --text-sub: #64748B;      /* Slate 500 */
-            --danger: #EF4444;        /* Red for alerts */
+        :root {
+            --primary: #003366;
+            --navy: #0F172A;
+            --accent: #FFD700;
+            --bg: #F5F7FA;
+            --card: #fff;
+            --text: #1E293B;
+            --sub: #64748B;
+            --line: #E2E8F0;
+            --danger: #B91C1C;
+            --ok: #047857;
+            --serif: 'Source Serif 4', Georgia, serif;
+            --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+            --sab: env(safe-area-inset-bottom, 0px);
+            --sat: env(safe-area-inset-top, 0px);
         }
 
-        body { 
-            font-family: 'Poppins', sans-serif; 
-            background-color: var(--bg); 
-            margin: 0; 
-            padding: 0; 
-            color: var(--text-main);
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent
+        }
+
+        body {
+            margin: 0;
+            font-family: var(--sans);
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased
+        }
+
+        button,
+        input {
+            font-family: inherit
+        }
+
+        :focus-visible {
+            outline: 3px solid var(--accent);
+            outline-offset: 2px
+        }
+
+        .i {
+            width: 1.15em;
+            height: 1.15em;
+            flex: none;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round
+        }
+
+        /* ---------- LAYOUT ---------- */
+        .shell {
+            display: grid;
+            grid-template-columns: minmax(380px, 32%) 1fr;
+            min-height: 100vh
+        }
+
+        /* ---------- SIDE PANEL ---------- */
+        .side {
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            background: var(--navy);
+            color: #fff;
+            padding: 44px clamp(28px, 3.4vw, 52px);
             display: flex;
             flex-direction: column;
-            min-height: 100vh;
+            overflow-y: auto;
+            border-right: 4px solid var(--accent)
         }
 
-        /* --- 1. HERO SECTION (Matches App Login Gradient) --- */
-        .header { 
-            background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 100%); 
-            color: white; 
-            padding: 80px 20px 100px; /* Extra padding at bottom for overlap */
-            text-align: center; 
-            position: relative;
-            border-bottom-left-radius: 40px;
-            border-bottom-right-radius: 40px;
-            box-shadow: 0 10px 40px rgba(0, 51, 102, 0.3);
-            overflow: hidden;
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px
         }
 
-        /* Decorative Circle Pattern (Like App Home) */
-        .header::after {
-            content: "";
-            position: absolute;
-            top: -50px; right: -50px;
-            width: 200px; height: 200px;
-            background: rgba(255,255,255,0.05);
-            border-radius: 50%;
-        }
-        
-        .logo-box {
-            width: 80px; height: 80px;
-            background: white;
-            border-radius: 50%;
-            margin: 0 auto 20px;
-            display: flex; align-items: center; justify-content: center;
-            box-shadow: 0 10px 20px rgba(0,0,0,0.15);
-            font-size: 40px;
+        .brand-mark {
+            width: 42px;
+            height: 42px;
+            border-radius: 8px;
+            background: var(--accent);
+            color: var(--navy);
+            display: grid;
+            place-items: center;
+            font-size: 24px
         }
 
-        .header h1 { margin: 0; font-size: 36px; font-weight: 800; letter-spacing: -1px; }
-        .header p { margin: 10px 0 0; opacity: 0.8; font-size: 16px; font-weight: 300; }
-        
-        /* --- 2. FLOATING SEARCH CARD --- */
-        .container { 
-            max-width: 600px; 
-            margin: -70px auto 40px; /* Pulls it UP into the header */
-            padding: 0 20px; 
-            flex: 1;
-            position: relative;
-            z-index: 10;
-        }
-
-        .search-card { 
-            background: var(--card-bg); 
-            padding: 30px; 
-            border-radius: 24px; 
-            box-shadow: 0 20px 40px rgba(0,0,0,0.1); 
-            text-align: left;
-        }
-        
-        .search-card label { 
-            display: block; 
-            margin-bottom: 12px; 
-            font-weight: 700; 
-            font-size: 14px; 
-            color: var(--primary); 
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
-        
-        .input-wrapper {
-            position: relative;
-            margin-bottom: 20px;
-        }
-
-        .input-wrapper input { 
-            width: 100%; 
-            padding: 18px 20px; 
-            padding-left: 50px; /* Space for icon */
-            border: 2px solid #F1F5F9; 
-            border-radius: 16px; 
-            font-size: 16px; 
-            outline: none; 
-            box-sizing: border-box;
-            background: #F8FAFC;
-            color: var(--text-main);
-            font-family: inherit;
-            font-weight: 600;
-            transition: 0.3s;
-        }
-        
-        .input-icon {
-            position: absolute;
-            left: 18px; top: 50%;
-            transform: translateY(-50%);
-            color: var(--text-sub);
-            font-size: 20px;
-        }
-
-        .input-wrapper input:focus { 
-            border-color: var(--primary); 
-            background: white; 
-            box-shadow: 0 0 0 4px rgba(0, 51, 102, 0.1);
-        }
-        
-        /* Gold Button (Matches App FAB) */
-        .btn-search { 
-            background: var(--accent); 
-            color: var(--primary); 
-            border: none; 
-            padding: 18px; 
-            font-size: 16px; 
-            font-weight: 800; 
-            border-radius: 16px; 
-            cursor: pointer; 
-            width: 100%; 
-            box-shadow: 0 8px 20px rgba(255, 215, 0, 0.3);
-            transition: 0.3s transform ease, 0.3s box-shadow ease;
-            text-transform: uppercase;
-        }
-        
-        .btn-search:hover { 
-            transform: translateY(-3px); 
-            box-shadow: 0 12px 25px rgba(255, 215, 0, 0.4);
-        }
-
-        /* --- 3. RESULTS LIST --- */
-        .results-area { margin-top: 40px; }
-        .results-header { font-size: 18px; font-weight: 700; margin-bottom: 15px; color: var(--text-main); }
-
-        .exam-card { 
-            background: var(--card-bg); 
-            border-radius: 18px; 
-            padding: 20px; 
-            margin-bottom: 15px; 
-            display: flex; 
-            align-items: center; 
-            box-shadow: 0 4px 10px rgba(0,0,0,0.03);
-            border: 1px solid rgba(0,0,0,0.03);
-            transition: 0.2s;
-            position: relative;
-            overflow: hidden;
-        }
-        
-        /* Gold Accent Line on left */
-        .exam-card::before {
-            content: "";
-            position: absolute;
-            left: 0; top: 0; bottom: 0;
-            width: 5px;
-            background: var(--primary);
-        }
-
-        .exam-card:hover { transform: translateY(-2px); box-shadow: 0 10px 25px rgba(0,0,0,0.08); }
-
-        .exam-meta { flex: 1; padding-left: 15px; }
-        
-        .code-pill {
-            display: inline-block;
-            background: rgba(0, 51, 102, 0.1);
-            color: var(--primary);
-            padding: 4px 10px;
-            border-radius: 6px;
-            font-size: 12px;
-            font-weight: 800;
-            margin-bottom: 8px;
-        }
-
-        .exam-title { font-size: 16px; font-weight: 700; color: var(--text-main); margin: 0 0 6px; line-height: 1.3; }
-        
-        .venue-row { display: flex; align-items: center; color: var(--text-sub); font-size: 13px; font-weight: 500; }
-        .venue-icon { margin-right: 5px; color: var(--accent); }
-
-        /* Date Box (Right Side) */
-        .date-box { 
-            text-align: center; 
-            background: #F1F5F9; 
-            padding: 10px 15px; 
-            border-radius: 12px; 
-            min-width: 70px;
-        }
-        .db-month { font-size: 11px; color: var(--text-sub); text-transform: uppercase; font-weight: 800; }
-        .db-day { font-size: 22px; color: var(--primary-dark); font-weight: 800; line-height: 1.1; }
-        .db-time { font-size: 12px; color: var(--primary); font-weight: 600; margin-top: 4px; }
-
-        /* EMPTY STATE */
-        .empty-state { text-align: center; padding: 40px 20px; color: var(--text-sub); opacity: 0.8; }
-        .empty-icon { font-size: 48px; margin-bottom: 10px; display: block; filter: grayscale(1); }
-
-        /* FOOTER */
-        .footer { 
-            text-align: center; padding: 40px 20px; 
-            font-size: 13px; color: var(--text-sub); 
-            background: white; border-top: 1px solid #F1F5F9; margin-top: auto; 
-        }
-        .footer a { color: var(--primary); text-decoration: none; font-weight: 700; }
-
-        @media (max-width: 480px) {
-            .header h1 { font-size: 28px; }
-            .search-card { padding: 25px 20px; }
-            .btn-search { padding: 16px; }
-        }
-
-        /* --- 4. PORTAL SYNC UI --- */
-        .sync-wrapper { margin-top: 15px; text-align: center; }
-        .btn-sync {
-            background: transparent;
-            color: var(--primary);
-            border: 2px solid var(--primary);
-            padding: 10px 20px;
-            border-radius: 12px;
+        .brand-name {
             font-weight: 700;
+            font-size: 16px;
+            line-height: 1.2
+        }
+
+        .brand-name span {
+            display: block;
+            font-weight: 400;
             font-size: 13px;
+            color: #94A3B8
+        }
+
+        .hero {
+            margin: auto 0;
+            padding: 28px 0
+        }
+
+        .hero h1 {
+            font-family: var(--serif);
+            font-weight: 700;
+            font-size: clamp(32px, 3.2vw, 44px);
+            line-height: 1.12;
+            letter-spacing: -.5px;
+            margin: 0 0 12px
+        }
+
+        .hero p {
+            margin: 0 0 28px;
+            color: #CBD5E1;
+            font-size: 15px;
+            max-width: 36ch
+        }
+
+        .label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #E2E8F0;
+            margin-bottom: 8px
+        }
+
+        .field {
+            position: relative
+        }
+
+        .field .i {
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--sub);
+            font-size: 20px;
+            pointer-events: none
+        }
+
+        .field input {
+            width: 100%;
+            height: 52px;
+            padding: 0 14px 0 44px;
+            border-radius: 8px;
+            border: 1px solid transparent;
+            background: #fff;
+            color: var(--text);
+            font-size: 16px;
+            font-weight: 500;
+            outline: none
+        }
+
+        .field input::placeholder {
+            color: #94A3B8;
+            font-weight: 400
+        }
+
+        .field input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(255, 215, 0, .35)
+        }
+
+        .hint {
+            font-size: 12px;
+            color: #94A3B8;
+            margin: 8px 0 16px
+        }
+
+        .btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            width: 100%;
+            height: 50px;
+            border-radius: 8px;
+            border: 1px solid transparent;
+            font-size: 15px;
+            font-weight: 600;
             cursor: pointer;
-            transition: 0.3s;
+            transition: background .15s, border-color .15s
+        }
+
+        .btn-gold {
+            background: var(--accent);
+            color: var(--navy)
+        }
+
+        .btn-gold:hover {
+            background: #FFE033
+        }
+
+        .btn-ghost {
+            background: transparent;
+            color: #fff;
+            border-color: #475569
+        }
+
+        .btn-ghost:hover {
+            border-color: #fff;
+            background: rgba(255, 255, 255, .06)
+        }
+
+        .or {
+            margin: 16px 0;
+            text-align: center;
+            font-size: 12px;
+            color: #64748B
+        }
+
+        .side-foot {
+            font-size: 12px;
+            color: #64748B
+        }
+
+        /* ---------- MAIN ---------- */
+        .main {
+            padding: 48px clamp(24px, 5vw, 72px) 40px;
+            display: flex;
+            flex-direction: column;
+            min-width: 0
+        }
+
+        .results {
+            width: 100%;
+            max-width: 780px;
+            margin: 0 auto;
+            flex: 1
+        }
+
+        .results-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px 16px;
+            padding-bottom: 14px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--line)
+        }
+
+        .results-title {
+            display: flex;
+            align-items: baseline;
+            gap: 12px
+        }
+
+        .results-head h2 {
+            font-family: var(--serif);
+            font-weight: 700;
+            font-size: 28px;
+            letter-spacing: -.3px;
+            margin: 0;
+            color: var(--navy)
+        }
+
+        .count {
+            font-size: 14px;
+            color: var(--sub);
+            font-weight: 500
+        }
+
+        .btn-cal-all {
             display: inline-flex;
             align-items: center;
-            gap: 8px;
+            gap: 7px;
+            padding: 8px 14px;
+            border-radius: 8px;
+            border: 1px solid #CBD5E1;
+            background: var(--card);
+            color: var(--primary);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background .15s, border-color .15s
         }
-        .btn-sync:hover { background: var(--primary); color: white; }
 
-        /* Modal Styles */
-        .modal-overlay {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0, 0, 0, 0.6);
-            display: none; align-items: center; justify-content: center;
-            z-index: 1000; backdrop-filter: blur(4px);
+        .btn-cal-all:hover {
+            background: #F1F5F9;
+            border-color: var(--primary)
         }
-        .modal-card {
-            background: white; width: 90%; max-width: 400px;
-            padding: 30px; border-radius: 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.2);
-            position: relative; animation: slideUp 0.3s ease-out;
+
+        /* ---------- EXAM ROW ---------- */
+        .exam {
+            display: grid;
+            grid-template-columns: 88px 1fr;
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            margin-bottom: 12px;
+            overflow: hidden;
+            transition: border-color .15s, box-shadow .15s
         }
-        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-        
-        .modal-header { text-align: center; margin-bottom: 25px; }
-        .modal-header h2 { margin: 0; color: var(--primary); font-size: 22px; }
-        .modal-header p { margin: 5px 0 0; color: var(--text-sub); font-size: 13px; }
 
-        .modal-field { margin-bottom: 20px; }
-        .modal-field label { display: block; font-weight: 700; font-size: 12px; color: var(--text-sub); margin-bottom: 8px; text-transform: uppercase; }
-        .modal-field input { 
-            width: 100%; padding: 14px; border: 2px solid #F1F5F9; border-radius: 12px; 
-            font-size: 15px; outline: none; box-sizing: border-box; background: #F8FAFC;
+        .exam:hover {
+            border-color: #CBD5E1;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, .06)
         }
-        .modal-field input:focus { border-color: var(--primary); background: white; }
 
-        .modal-actions { display: flex; gap: 10px; margin-top: 30px; }
-        .btn-modal { flex: 1; padding: 14px; border-radius: 12px; font-weight: 700; cursor: pointer; border: none; transition: 0.2s; }
-        .btn-cancel { background: #F1F5F9; color: var(--text-sub); }
-        .btn-confirm { background: var(--primary); color: white; }
-        .btn-modal:disabled { opacity: 0.5; cursor: not-allowed; }
+        .date {
+            background: #F8FAFC;
+            border-right: 1px solid var(--line);
+            padding: 16px 8px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            border-top: 3px solid var(--primary);
+            margin-top: -1px
+        }
 
-        /* Spinner */
+        .date .wd {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--sub)
+        }
+
+        .date .dd {
+            font-family: var(--serif);
+            font-weight: 700;
+            font-size: 34px;
+            line-height: 1.05;
+            color: var(--navy)
+        }
+
+        .date .mm {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--primary)
+        }
+
+        .info {
+            padding: 16px 20px;
+            min-width: 0
+        }
+
+        .info-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 6px 12px
+        }
+
+        .code {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--primary);
+            letter-spacing: .3px
+        }
+
+        .gcal-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 9px;
+            border-radius: 6px;
+            border: 1px solid var(--line);
+            background: #F8FAFC;
+            color: var(--primary);
+            font-size: 12px;
+            font-weight: 600;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: background .15s, border-color .15s
+        }
+
+        .gcal-link:hover {
+            background: #E8EEF5;
+            border-color: #CBD5E1
+        }
+
+        .info h3 {
+            font-size: 17px;
+            font-weight: 600;
+            line-height: 1.35;
+            margin: 2px 0 10px;
+            color: var(--navy);
+            overflow-wrap: anywhere
+        }
+
+        .meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px 22px;
+            font-size: 14px;
+            color: var(--text)
+        }
+
+        .meta span {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px
+        }
+
+        .meta .i {
+            color: var(--sub)
+        }
+
+        .meta .time {
+            font-weight: 600
+        }
+
+        /* ---------- EMPTY ---------- */
+        .empty {
+            text-align: center;
+            padding: 64px 24px;
+            color: var(--sub)
+        }
+
+        .empty .ring {
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            background: #E8EEF5;
+            color: var(--primary);
+            display: grid;
+            place-items: center;
+            font-size: 28px;
+            margin: 0 auto 18px
+        }
+
+        .empty h3 {
+            font-family: var(--serif);
+            font-size: 22px;
+            color: var(--navy);
+            margin: 0 0 6px
+        }
+
+        .empty p {
+            margin: 0 auto 4px;
+            max-width: 40ch;
+            font-size: 15px
+        }
+
+        .empty strong {
+            color: var(--primary)
+        }
+
+        .footer {
+            text-align: center;
+            font-size: 13px;
+            color: var(--sub);
+            padding: 36px 0 4px
+        }
+
+        .footer p {
+            margin: 3px 0
+        }
+
+        .footer a {
+            color: var(--primary);
+            font-weight: 600;
+            text-decoration: underline;
+            text-underline-offset: 3px
+        }
+
+        .tabbar {
+            display: none
+        }
+
+        /* ---------- SYNC DIALOG ---------- */
+        .overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
+            background: rgba(15, 23, 42, .6);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px
+        }
+
+        .sheet {
+            background: #fff;
+            width: 100%;
+            max-width: 420px;
+            border-radius: 12px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, .3);
+            animation: pop .2s ease-out
+        }
+
+        @keyframes pop {
+            from {
+                transform: translateY(10px);
+                opacity: 0
+            }
+
+            to {
+                transform: none;
+                opacity: 1
+            }
+        }
+
+        @keyframes rise {
+            from {
+                transform: translateY(100%)
+            }
+
+            to {
+                transform: none
+            }
+        }
+
+        .sheet-top {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 24px 24px 0
+        }
+
+        .sheet-top h2 {
+            font-family: var(--serif);
+            font-size: 22px;
+            color: var(--navy);
+            margin: 0
+        }
+
+        .sheet-top p {
+            margin: 4px 0 0;
+            font-size: 14px;
+            color: var(--sub)
+        }
+
+        .x {
+            border: 0;
+            background: transparent;
+            color: var(--sub);
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            display: grid;
+            place-items: center;
+            cursor: pointer;
+            font-size: 22px;
+            margin: -6px -8px 0 0
+        }
+
+        .x:hover {
+            background: #F1F5F9
+        }
+
+        .sheet-body {
+            padding: 20px 24px 24px
+        }
+
+        .mfield {
+            margin-bottom: 16px
+        }
+
+        .mfield label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text);
+            margin-bottom: 6px
+        }
+
+        .mfield input {
+            width: 100%;
+            height: 48px;
+            padding: 0 14px;
+            border-radius: 8px;
+            border: 1px solid #CBD5E1;
+            background: #fff;
+            font-size: 16px;
+            outline: none
+        }
+
+        .mfield input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(0, 51, 102, .15)
+        }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 22px
+        }
+
+        .actions .btn {
+            height: 48px
+        }
+
+        .btn-cancel {
+            background: #fff;
+            color: var(--text);
+            border-color: #CBD5E1;
+            flex: 1
+        }
+
+        .btn-cancel:hover {
+            background: #F8FAFC
+        }
+
+        .btn-confirm {
+            background: var(--primary);
+            color: #fff;
+            flex: 1.5
+        }
+
+        .btn-confirm:hover {
+            background: #002850
+        }
+
+        .btn:disabled {
+            opacity: .5;
+            cursor: not-allowed
+        }
+
+        .privacy {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            font-size: 12px;
+            color: var(--sub);
+            margin: 16px 0 0
+        }
+
         .spinner {
-            width: 40px; height: 40px; border: 4px solid rgba(0, 51, 102, 0.1); border-top: 4px solid var(--primary);
-            border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 15px;
+            width: 40px;
+            height: 40px;
+            border: 3px solid #DCE5EF;
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin .9s linear infinite;
+            margin: 0 auto 14px
         }
-        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-        
-        #sync-status { text-align: center; font-size: 14px; margin-top: 15px; display: none; }
-        #sync-status.error { color: var(--danger); font-weight: 600; }
-        #sync-status.success { color: #10B981; font-weight: 600; }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg)
+            }
+        }
+
+        #sync-status {
+            display: none;
+            font-size: 14px;
+            margin-top: 16px;
+            padding: 10px 12px;
+            border-radius: 8px;
+            text-align: left
+        }
+
+        #sync-status.error {
+            display: block;
+            color: var(--danger);
+            background: #FEF2F2;
+            border: 1px solid #FECACA
+        }
+
+        #sync-status.success {
+            display: block;
+            color: var(--ok);
+            background: #ECFDF5;
+            border: 1px solid #A7F3D0
+        }
+
+        /* ---------- MOBILE ---------- */
+        @media (max-width:900px) {
+            .shell {
+                display: block
+            }
+
+            .side {
+                position: relative;
+                height: auto;
+                padding: calc(18px + var(--sat)) 20px 28px;
+                border-right: 0;
+                border-bottom: 4px solid var(--accent)
+            }
+
+            .hero {
+                margin: 0;
+                padding: 22px 0 0
+            }
+
+            .hero h1 {
+                font-size: 30px
+            }
+
+            .hero p {
+                font-size: 14px;
+                margin-bottom: 20px
+            }
+
+            .side .or,
+            .side .btn-ghost,
+            .side-foot {
+                display: none
+            }
+
+            .hint {
+                margin-bottom: 14px
+            }
+
+            .main {
+                padding: 22px 16px calc(96px + var(--sab))
+            }
+
+            .results-head h2 {
+                font-size: 22px
+            }
+
+            .btn-cal-all {
+                padding: 7px 11px;
+                font-size: 12px
+            }
+
+            .exam {
+                grid-template-columns: 72px 1fr
+            }
+
+            .date .dd {
+                font-size: 28px
+            }
+
+            .info {
+                padding: 14px 14px 14px 16px
+            }
+
+            .info h3 {
+                font-size: 16px
+            }
+
+            .meta {
+                flex-direction: column;
+                gap: 4px
+            }
+
+            .tabbar {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                position: fixed;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                z-index: 500;
+                background: #fff;
+                border-top: 1px solid var(--line);
+                padding: 0 8px var(--sab)
+            }
+
+            .tab {
+                position: relative;
+                border: 0;
+                background: transparent;
+                color: var(--sub);
+                font-size: 12px;
+                font-weight: 600;
+                padding: 10px 4px 9px;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 3px;
+                cursor: pointer
+            }
+
+            .tab .i {
+                font-size: 22px
+            }
+
+            .tab.on {
+                color: var(--primary)
+            }
+
+            .tab.on::before {
+                content: "";
+                position: absolute;
+                top: 0;
+                left: 28%;
+                right: 28%;
+                height: 3px;
+                background: var(--accent);
+                border-radius: 0 0 3px 3px
+            }
+
+            .overlay {
+                align-items: flex-end;
+                padding: 0
+            }
+
+            .sheet {
+                max-width: none;
+                border-radius: 16px 16px 0 0;
+                padding-bottom: var(--sab);
+                animation: rise .28s ease-out
+            }
+
+            .sheet::before {
+                content: "";
+                display: block;
+                width: 40px;
+                height: 4px;
+                border-radius: 4px;
+                background: #CBD5E1;
+                margin: 10px auto 0
+            }
+
+            .sheet-top {
+                padding-top: 12px
+            }
+        }
+
+        @media (prefers-reduced-motion:reduce) {
+            * {
+                animation: none !important;
+                transition: none !important
+            }
+        }
     </style>
 </head>
+
 <body>
 
-    <div class="header">
-        <div class="logo-box">🎓</div>
-        <h1>DITA EXAMS</h1>
-        <p>The Official Student Companion</p>
-    </div>
+    <!-- Icon sprite -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <symbol id="i-cap" viewBox="0 0 24 24">
+            <path d="M22 10 12 5 2 10l10 5 10-5Z" />
+            <path d="M6 12v5c3 2.5 9 2.5 12 0v-5" />
+            <path d="M22 10v6" />
+        </symbol>
+        <symbol id="i-search" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+        </symbol>
+        <symbol id="i-cal" viewBox="0 0 24 24">
+            <rect x="3" y="5" width="18" height="16" rx="2" />
+            <path d="M3 10h18M8 3v4M16 3v4" />
+        </symbol>
+        <symbol id="i-cal-add" viewBox="0 0 24 24">
+            <path d="M21 12V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7" />
+            <path d="M3 10h18M8 3v4M16 3v4M16 19h6M19 16v6" />
+        </symbol>
+        <symbol id="i-sync" viewBox="0 0 24 24">
+            <path d="M20 11a8 8 0 0 0-14.5-4M4 4v4h4" />
+            <path d="M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4" />
+        </symbol>
+        <symbol id="i-clock" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3 2" />
+        </symbol>
+        <symbol id="i-pin" viewBox="0 0 24 24">
+            <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z" />
+            <circle cx="12" cy="10" r="3" />
+        </symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24">
+            <rect x="4" y="11" width="16" height="10" rx="2" />
+            <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+        </symbol>
+        <symbol id="i-x" viewBox="0 0 24 24">
+            <path d="M18 6 6 18M6 6l12 12" />
+        </symbol>
+        <symbol id="i-none" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5M8.5 8.5l5 5M13.5 8.5l-5 5" />
+        </symbol>
+    </svg>
 
-    <div class="container">
-        <div class="search-card">
-            <label>Find Your Schedule</label>
-            <form id="search-form" method="GET">
-                <div class="input-wrapper">
-                    <span class="input-icon">🔍</span>
-                    <input type="text" name="codes" id="search-input" placeholder="Enter Unit Codes (e.g. ACS401, INS411)" value="{{ request.GET.codes|default:'' }}" autofocus>
-                </div>
-                <button type="submit" class="btn-search">Search Timetable</button>
-            </form>
-            
-            <div class="sync-wrapper">
-                <button type="button" class="btn-sync" onclick="openSyncModal()">
-                    <span>🎓</span> Sync From Portal
+    <div class="shell">
+
+        <!-- ===== SIDE: brand, search, sync ===== -->
+        <aside class="side">
+            <div class="brand">
+                <div class="brand-mark"><svg class="i" aria-hidden="true">
+                        <use href="#i-cap" />
+                    </svg></div>
+                <div class="brand-name">DITA Exams<span>Daystar University</span></div>
+            </div>
+
+            <div class="hero">
+                <h1>Exam timetable</h1>
+                <p>Find the date, time and venue for each of your units.</p>
+
+                <form id="search-form" method="GET">
+                    <label class="label" for="search-input">Unit codes</label>
+                    <div class="field">
+                        <svg class="i" aria-hidden="true">
+                            <use href="#i-search" />
+                        </svg>
+                        <input type="text" name="codes" id="search-input" placeholder="e.g. ACS401, INS411"
+                            value="{{ request.GET.codes|default:'' }}" autocomplete="off" autocapitalize="characters"
+                            enterkeyhint="search"{% if not request.GET.codes %} autofocus{% endif %}>
+                    </div>
+                    <div class="hint">Separate multiple codes with commas.</div>
+                    <button type="submit" class="btn btn-gold">Search timetable</button>
+                </form>
+
+                <div class="or">or</div>
+                <button type="button" class="btn btn-ghost" onclick="openSyncModal()">
+                    <svg class="i" aria-hidden="true">
+                        <use href="#i-sync" />
+                    </svg> Sync from student portal
                 </button>
             </div>
-        </div>
 
-        <!-- Portal Sync Modal -->
-        <div id="sync-modal" class="modal-overlay">
-            <div class="modal-card">
-                <div class="modal-header">
-                    <h2>Portal Sync</h2>
-                    <p>Enter your student portal credentials to fetch exams automatically.</p>
+            <div class="side-foot">Powered by DITA App</div>
+        </aside>
+
+        <!-- ===== MAIN: results ===== -->
+        <main class="main" id="results">
+            <div class="results">
+                {% if exams %}
+                <div class="results-head">
+                    <div class="results-title">
+                        <h2>Your exams</h2>
+                        <span class="count">{{ exams|length }} total</span>
+                    </div>
+                    <button type="button" class="btn-cal-all" id="btn-cal-all" onclick="downloadAllIcs()">
+                        <svg class="i" aria-hidden="true">
+                            <use href="#i-cal-add" />
+                        </svg><span>Download all (.ics)</span>
+                    </button>
                 </div>
-                
+                {% for exam in exams %}
+                <article class="exam" data-code="{{ exam.course_code }}" data-title="{{ exam.title|default:'' }}"
+                    data-start="{{ exam.date|date:'c' }}"
+                    data-end-time="{% if exam.end_time %}{{ exam.end_time|time:'H:i' }}{% endif %}"
+                    data-duration="{{ exam.duration_hours|default:'2' }}" data-venue="{{ exam.venue|default:'' }}">
+                    <div class="date">
+                        <div class="wd">{{ exam.date|date:"D" }}</div>
+                        <div class="dd">{{ exam.date|date:"d" }}</div>
+                        <div class="mm">{{ exam.date|date:"M" }}</div>
+                    </div>
+                    <div class="info">
+                        <div class="info-top">
+                            <div class="code">{{ exam.course_code }}</div>
+                            <a class="gcal-link" href="#" target="_blank" rel="noopener"
+                                aria-label="Add {{ exam.course_code }} to Google Calendar">
+                                <svg class="i" aria-hidden="true">
+                                    <use href="#i-cal-add" />
+                                </svg>Google Calendar
+                            </a>
+                        </div>
+                        <h3>{{ exam.title }}</h3>
+                        <div class="meta">
+                            <span class="time"><svg class="i" aria-hidden="true">
+                                    <use href="#i-clock" />
+                                </svg>{{ exam.date|time:"H:i" }}{% if exam.end_time %} – {{ exam.end_time|time:"H:i" }}{% endif %}</span>
+                            <span><svg class="i" aria-hidden="true">
+                                    <use href="#i-pin" />
+                                </svg>{{ exam.venue }}</span>
+                        </div>
+                    </div>
+                </article>
+                {% endfor %}
+
+                {% elif request.GET.codes %}
+                <div class="empty">
+                    <div class="ring"><svg class="i" aria-hidden="true">
+                            <use href="#i-none" />
+                        </svg></div>
+                    <h3>No exams found</h3>
+                    <p>Nothing matched "<strong>{{ request.GET.codes }}</strong>".</p>
+                    <p>Check the spelling, or separate codes with commas (ACS401, BIL112).</p>
+                </div>
+
+                {% else %}
+                <div class="empty">
+                    <div class="ring"><svg class="i" aria-hidden="true">
+                            <use href="#i-cal" />
+                        </svg></div>
+                    <h3>No timetable yet</h3>
+                    <p>Enter your unit codes, or sync from the student portal to load them automatically.</p>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="footer">
+                <p>Powered by <strong>DITA App</strong> &bull; Daystar University</p>
+                <p>Get the full experience on Android. <a
+                        href="https://play.google.com/store/apps/details?id=com.dita.mobile" target="_blank"
+                        rel="noopener">Download the app</a></p>
+            </div>
+        </main>
+    </div>
+
+    <!-- ===== MOBILE TAB BAR ===== -->
+    <nav class="tabbar" aria-label="Main">
+        <button type="button" class="tab" id="tab-search"
+            onclick="window.scrollTo({top:0});document.getElementById('search-input').focus()"><svg class="i" aria-hidden="true">
+                <use href="#i-search" />
+            </svg>Search</button>
+        <button type="button" class="tab" id="tab-exams"
+            onclick="document.getElementById('results').scrollIntoView()"><svg class="i" aria-hidden="true">
+                <use href="#i-cal" />
+            </svg>Exams</button>
+        <button type="button" class="tab" onclick="openSyncModal()"><svg class="i" aria-hidden="true">
+                <use href="#i-sync" />
+            </svg>Sync</button>
+    </nav>
+
+    <!-- ===== PORTAL SYNC DIALOG ===== -->
+    <div id="sync-modal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="sync-title">
+        <div class="sheet">
+            <div class="sheet-top">
+                <div>
+                    <h2 id="sync-title">Sync from portal</h2>
+                    <p>Sign in with your student portal details to load your exams automatically.</p>
+                </div>
+                <button type="button" class="x" onclick="closeSyncModal()" aria-label="Close"><svg class="i" aria-hidden="true">
+                        <use href="#i-x" />
+                    </svg></button>
+            </div>
+
+            <div class="sheet-body">
                 <div id="sync-form-content">
-                    <div class="modal-field">
-                        <label>Admission Number</label>
-                        <input type="text" id="portal-user" placeholder="e.g. 22-0001">
+                    <div class="mfield">
+                        <label for="portal-user">Admission number</label>
+                        <input type="text" id="portal-user" placeholder="e.g. 22-0001" autocomplete="username">
                     </div>
-                    <div class="modal-field">
-                        <label>Portal Password</label>
-                        <input type="password" id="portal-pass" placeholder="••••••••">
+                    <div class="mfield">
+                        <label for="portal-pass">Portal password</label>
+                        <input type="password" id="portal-pass" placeholder="Enter your password"
+                            autocomplete="current-password">
                     </div>
-                    
-                    <div class="modal-actions">
-                        <button type="button" class="btn-modal btn-cancel" onclick="closeSyncModal()">Cancel</button>
-                        <button type="button" id="btn-do-sync" class="btn-modal btn-confirm" onclick="initiateSync()">Start Sync</button>
+                    <div class="actions">
+                        <button type="button" class="btn btn-cancel" onclick="closeSyncModal()">Cancel</button>
+                        <button type="button" id="btn-do-sync" class="btn btn-confirm" onclick="initiateSync()">Start
+                            sync</button>
                     </div>
-                    <p style="font-size: 10px; color: var(--text-sub); text-align: center; margin-top: 15px;">
-                        Note: We do not store your password. It is only used to fetch your timetable.
-                    </p>
+                    <p class="privacy"><svg class="i" aria-hidden="true">
+                            <use href="#i-lock" />
+                        </svg>Your password is never stored. It is only used to fetch your timetable.</p>
                 </div>
 
-                <div id="sync-loading-content" style="display: none; text-align: center; padding: 20px 0;">
+                <div id="sync-loading-content" style="display:none;text-align:center;padding:16px 0">
                     <div class="spinner"></div>
-                    <p id="sync-progress-text" style="font-weight: 600; color: var(--primary);">Logging into portal...</p>
-                    <p style="font-size: 12px; color: var(--text-sub);">This may take up to 20 seconds.</p>
+                    <p id="sync-progress-text" style="font-weight:600;color:var(--primary);margin:0 0 4px">Signing in to
+                        the portal…</p>
+                    <p style="font-size:13px;color:var(--sub);margin:0">This can take up to 20 seconds.</p>
                 </div>
 
                 <div id="sync-status"></div>
             </div>
         </div>
-
-        <div class="results-area">
-            {% if exams %}
-                <div class="results-header">Your Exams ({{ exams|length }})</div>
-                {% for exam in exams %}
-                <div class="exam-card">
-                    <div class="exam-meta">
-                        <span class="code-pill">{{ exam.course_code }}</span>
-                        <h3 class="exam-title">{{ exam.title }}</h3>
-                        <div class="venue-row">
-                            <span class="venue-icon">📍</span> <strong>{{ exam.venue }}</strong>
-                        </div>
-                    </div>
-                    <div class="date-box">
-                        <div class="db-month" style="color: var(--danger); font-size: 10px;">{{ exam.date|date:"l"|upper }}</div>
-                        <div class="db-day">{{ exam.date|date:"d" }}</div>
-                        <div class="db-month">{{ exam.date|date:"M" }}</div>
-                        <div class="db-time">{{ exam.date|time:"H:i" }}</div>
-                    </div>
-                </div>
-                {% endfor %}
-            
-            {% elif request.GET.codes %}
-                <div class="empty-state">
-                    <span class="empty-icon">🤷‍♂️</span>
-                    <h3>No exams found</h3>
-                    <p>We couldn't find any matches for "<strong>{{ request.GET.codes }}</strong>".</p>
-                    <p><small>Check your spelling or try adding commas (e.g. ACS401, BIL112)</small></p>
-                </div>
-
-            {% else %}
-                <div class="empty-state">
-                    <span class="empty-icon">📅</span>
-                    <p>Enter your unit codes above to see your customized exam timetable instantly.</p>
-                </div>
-            {% endif %}
-        </div>
-    </div>
-
-    <div class="footer">
-        <p>Powered by <strong>DITA App</strong> &bull; Daystar University</p>
-        <p>Get the full experience on Android. <a href="https://play.google.com/store/apps/details?id=com.dita.mobile" target="_blank">Download App</a></p>
     </div>
 
     <script>
         const modal = document.getElementById('sync-modal');
         const formContent = document.getElementById('sync-form-content');
         const loadingContent = document.getElementById('sync-loading-content');
+        const progressText = document.getElementById('sync-progress-text');
         const statusEl = document.getElementById('sync-status');
         const syncBtn = document.getElementById('btn-do-sync');
+        const userInput = document.getElementById('portal-user');
+        const passInput = document.getElementById('portal-pass');
+
+        function showForm() {
+            loadingContent.style.display = 'none';
+            formContent.style.display = 'block';
+            syncBtn.disabled = false;
+        }
+
+        function showLoading(text) {
+            progressText.textContent = text;
+            formContent.style.display = 'none';
+            loadingContent.style.display = 'block';
+        }
+
+        function clearStatus() {
+            statusEl.style.display = 'none';
+            statusEl.className = '';
+        }
 
         function openSyncModal() {
             modal.style.display = 'flex';
-            statusEl.style.display = 'none';
-            formContent.style.display = 'block';
-            loadingContent.style.display = 'none';
+            clearStatus();
+            showForm();
+            setTimeout(() => userInput.focus(), 50);
         }
 
         function closeSyncModal() {
-            if (syncBtn.disabled) return; // Prevent close during active sync
+            if (syncBtn.disabled) return; // no closing during an active sync
             modal.style.display = 'none';
+            passInput.value = '';
+            clearStatus();
+        }
+
+        function httpErrorMessage(status) {
+            if (status === 429) return "Too many sync attempts. Please wait a few minutes and try again.";
+            if (status === 502 || status === 503 || status === 504) {
+                return "The server or student portal is not responding right now. Please try again shortly.";
+            }
+            return `Portal sync failed (error ${status}). Please try again.`;
         }
 
         async function initiateSync() {
-            const user = document.getElementById('portal-user').value;
-            const pass = document.getElementById('portal-pass').value;
+            const user = userInput.value.trim();
+            const pass = passInput.value;
 
             if (!user || !pass) {
-                showStatus("Please enter both admission number and password", "error");
+                showStatus("Enter both your admission number and password.", "error");
                 return;
             }
 
-            // UI Tracking
             syncBtn.disabled = true;
-            formContent.style.display = 'none';
-            loadingContent.style.display = 'block';
-            statusEl.style.display = 'none';
+            clearStatus();
+            showLoading("Signing in to the portal…");
+
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 60000);
 
             try {
-                // 60-second timeout for the scraper
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 60000);
-
                 const response = await fetch('/api/portal-sync/', {
                     method: 'POST',
                     signal: controller.signal,
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        admission_number: user,
-                        password: pass
-                    }),
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ admission_number: user, password: pass }),
                 });
 
-                clearTimeout(timeoutId);
-                const data = await response.json();
-
-                if (response.ok) {
-                    showStatus(`Successfully found ${data.count} exams for your ${data.codes_found.length} units!`, "success");
-                    
-                    // Redirect to results after 1.5s
-                    if (data.codes_found && data.codes_found.length > 0) {
-                        setTimeout(() => {
-                            window.location.href = `?codes=${data.codes_found.join(',')}`;
-                        }, 1500);
-                    } else {
-                        setTimeout(() => {
-                            loadingContent.style.display = 'none';
-                            formContent.style.display = 'block';
-                            syncBtn.disabled = false;
-                        }, 2000);
+                // Nginx/gateway errors return HTML, so only parse JSON when the server says it is JSON
+                const isJson = (response.headers.get('content-type') || '').toLowerCase().includes('application/json');
+                let data = {};
+                if (isJson) {
+                    try {
+                        data = await response.json();
+                    } catch (parseErr) {
+                        data = {};
                     }
-                } else {
-                    showStatus(data.error || "Portal sync failed. Please check your credentials.", "error");
-                    syncBtn.disabled = false;
-                    loadingContent.style.display = 'none';
-                    formContent.style.display = 'block';
                 }
+
+                if (!response.ok || !isJson) {
+                    showForm();
+                    showStatus(data.error || httpErrorMessage(response.status), "error");
+                    return;
+                }
+
+                const codes = Array.isArray(data.codes_found) ? data.codes_found : [];
+                if (codes.length === 0) {
+                    showForm();
+                    showStatus("No units were found on your portal timetable.", "error");
+                    return;
+                }
+
+                const examWord = data.count === 1 ? "exam" : "exams";
+                const unitWord = codes.length === 1 ? "unit" : "units";
+                showStatus(`Found ${data.count} ${examWord} for your ${codes.length} ${unitWord}.`, "success");
+                showLoading("Opening your timetable…");
+                passInput.value = '';
+                setTimeout(() => {
+                    window.location.href = `?codes=${encodeURIComponent(codes.join(','))}`;
+                }, 1500);
 
             } catch (err) {
-                console.error("DEBUG SYNC ERROR:", err);
-                
-                // Show the ACTUAL technical error to find the root cause
-                let errorMsg = `Sync failed (${err.name}): ${err.message}`;
-                
+                let errorMsg = "Sync failed. Please try again.";
                 if (err.name === 'AbortError') {
-                    errorMsg = "Sync timed out (60s). The portal is too slow or the connection was dropped.";
-                } else if (err.message === 'Failed to fetch') {
-                    errorMsg = "Connection Blocked: The browser (Brave/Chrome) refused the request. Try turning OFF shields/ad-blockers.";
+                    errorMsg = "Sync timed out after 60 seconds. The portal is slow or the connection dropped.";
+                } else if (err instanceof TypeError) {
+                    errorMsg = "Couldn't reach the server. Check your internet connection. If you're online, an ad-blocker or browser shield (e.g. Brave Shields) may be blocking the request.";
                 }
-                
+                showForm();
                 showStatus(errorMsg, "error");
-                syncBtn.disabled = false;
-                
-                setTimeout(() => {
-                    loadingContent.style.display = 'none';
-                    formContent.style.display = 'block';
-                }, 8000); // Wait longer to read the error
+            } finally {
+                clearTimeout(timeoutId);
             }
         }
 
@@ -500,25 +1186,205 @@
             statusEl.style.display = 'block';
         }
 
-        function getCookie(name) {
-            let cookieValue = null;
-            if (document.cookie && document.cookie !== '') {
-                const cookies = document.cookie.split(';');
-                for (let i = 0; i < cookies.length; i++) {
-                    const cookie = cookies[i].trim();
-                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                        break;
-                    }
-                }
-            }
-            return cookieValue;
+        // Close dialog on backdrop click or Escape
+        modal.addEventListener('click', e => { if (e.target === modal) closeSyncModal(); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && modal.style.display === 'flex') closeSyncModal(); });
+
+        // Calendar export: per-card Google Calendar links + bulk .ics download (RFC 5545)
+        function pad2(n) {
+            return String(n).padStart(2, '0');
         }
 
-        // Close modal on outside click
-        window.onclick = function(event) {
-            if (event.target == modal) closeSyncModal();
+        function toIcsUtc(date) {
+            return (
+                date.getUTCFullYear() +
+                pad2(date.getUTCMonth() + 1) +
+                pad2(date.getUTCDate()) + 'T' +
+                pad2(date.getUTCHours()) +
+                pad2(date.getUTCMinutes()) +
+                pad2(date.getUTCSeconds()) + 'Z'
+            );
         }
+
+        function parseExamCard(card) {
+            const code = (card.dataset.code || '').trim();
+            const title = (card.dataset.title || '').trim();
+            const venue = (card.dataset.venue || '').trim();
+            const rawStart = (card.dataset.start || '').trim();
+            if (!code || !rawStart) return null;
+
+            const hasOffset = /(?:Z|[+-]\d{2}:?\d{2})$/.test(rawStart);
+            const startIso = hasOffset ? rawStart : `${rawStart}+03:00`;
+            const start = new Date(startIso);
+            if (Number.isNaN(start.getTime())) return null;
+
+            let end = null;
+            const endTime = (card.dataset.endTime || '').trim();
+            const dateMatch = startIso.match(/^(\d{4}-\d{2}-\d{2})T.*?(Z|[+-]\d{2}:?\d{2})$/);
+            if (endTime && dateMatch) {
+                const candidate = new Date(`${dateMatch[1]}T${endTime}:00${dateMatch[2]}`);
+                if (!Number.isNaN(candidate.getTime())) {
+                    end = candidate > start ? candidate : new Date(candidate.getTime() + 86400000);
+                }
+            }
+            if (!end) {
+                const durHours = parseFloat(card.dataset.duration);
+                const hours = Number.isFinite(durHours) && durHours > 0 ? durHours : 2;
+                end = new Date(start.getTime() + hours * 3600000);
+            }
+
+            const compactCode = code.replace(/\s+/g, '').toUpperCase();
+            const compactTitle = title.replace(/\s+/g, '').toUpperCase();
+            let summary = `${code} Exam`;
+            if (title && compactTitle !== compactCode) {
+                summary = compactTitle.startsWith(compactCode) ? `${title} Exam` : `${code} — ${title} Exam`;
+            }
+
+            const descLines = [`Course: ${code}`];
+            if (title && compactTitle !== compactCode) descLines.push(`Title: ${title}`);
+            if (venue) descLines.push(`Venue: ${venue}`);
+            descLines.push('Daystar University Exam Timetable (DITA)');
+
+            return { code, title, venue, start, end, summary, description: descLines.join('\n') };
+        }
+
+        function buildGoogleCalendarUrl(ev) {
+            const params = new URLSearchParams({
+                action: 'TEMPLATE',
+                text: ev.summary,
+                dates: `${toIcsUtc(ev.start)}/${toIcsUtc(ev.end)}`,
+                details: ev.description,
+                location: ev.venue,
+                ctz: 'Africa/Nairobi',
+            });
+            return `https://calendar.google.com/calendar/render?${params.toString()}`;
+        }
+
+        function icsEscape(str) {
+            return String(str || '')
+                .replace(/\\/g, '\\\\')
+                .replace(/\r\n|\r|\n/g, '\\n')
+                .replace(/;/g, '\\;')
+                .replace(/,/g, '\\,');
+        }
+
+        function icsFold(line) {
+            const enc = new TextEncoder();
+            if (enc.encode(line).length <= 75) return line;
+            const out = [];
+            let chunk = '';
+            let bytes = 0;
+            let limit = 75;
+            for (const ch of line) {
+                const chBytes = enc.encode(ch).length;
+                if (bytes + chBytes > limit && chunk) {
+                    out.push(chunk);
+                    chunk = ' ' + ch;
+                    bytes = 1 + chBytes;
+                    limit = 75;
+                } else {
+                    chunk += ch;
+                    bytes += chBytes;
+                }
+            }
+            if (chunk) out.push(chunk);
+            return out.join('\r\n');
+        }
+
+        function buildIcs(events, now) {
+            const stamp = toIcsUtc(now || new Date());
+            const lines = [
+                'BEGIN:VCALENDAR',
+                'VERSION:2.0',
+                'PRODID:-//DITA//Daystar Exam Timetable//EN',
+                'CALSCALE:GREGORIAN',
+                'METHOD:PUBLISH',
+                'X-WR-CALNAME:DITA Exam Timetable',
+                'X-WR-TIMEZONE:Africa/Nairobi',
+            ];
+            for (const ev of events) {
+                const startUtc = toIcsUtc(ev.start);
+                const safeCode = ev.code.replace(/[^A-Za-z0-9_-]/g, '');
+                const place = ev.venue || 'Daystar University';
+                lines.push(
+                    'BEGIN:VEVENT',
+                    `UID:dita-exam-${safeCode}-${startUtc}@dita.co.ke`,
+                    `DTSTAMP:${stamp}`,
+                    `DTSTART:${startUtc}`,
+                    `DTEND:${toIcsUtc(ev.end)}`,
+                    `SUMMARY:${icsEscape(ev.summary)}`,
+                    ...(ev.venue ? [`LOCATION:${icsEscape(ev.venue)}`] : []),
+                    `DESCRIPTION:${icsEscape(ev.description)}`,
+                    'STATUS:CONFIRMED',
+                    'BEGIN:VALARM',
+                    'TRIGGER:-P1D',
+                    'ACTION:DISPLAY',
+                    `DESCRIPTION:${icsEscape(`${ev.summary} is tomorrow at ${place}`)}`,
+                    'END:VALARM',
+                    'BEGIN:VALARM',
+                    'TRIGGER:-PT1H',
+                    'ACTION:DISPLAY',
+                    `DESCRIPTION:${icsEscape(`${ev.summary} starts in 1 hour at ${place}`)}`,
+                    'END:VALARM',
+                    'END:VEVENT',
+                );
+            }
+            lines.push('END:VCALENDAR');
+            return lines.map(icsFold).join('\r\n') + '\r\n';
+        }
+
+        function downloadAllIcs() {
+            const events = Array.from(document.querySelectorAll('article.exam'))
+                .map(parseExamCard)
+                .filter(Boolean);
+            if (!events.length) return;
+
+            const ics = buildIcs(events);
+            const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'dita-exam-timetable.ics';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+            const btn = document.getElementById('btn-cal-all');
+            const label = btn && btn.querySelector('span');
+            if (label) {
+                clearTimeout(btn._resetTimer);
+                label.textContent = 'Downloaded';
+                btn._resetTimer = setTimeout(() => { label.textContent = 'Download all (.ics)'; }, 2000);
+            }
+        }
+
+        // Populate Google Calendar links on load so middle-click and long-press work natively
+        document.querySelectorAll('article.exam').forEach(card => {
+            const link = card.querySelector('.gcal-link');
+            const ev = parseExamCard(card);
+            if (link && ev) {
+                link.href = buildGoogleCalendarUrl(ev);
+            } else if (link) {
+                link.style.display = 'none';
+            }
+        });
+
+        // Mobile tab state: highlight the section in view; jump to results after a search
+        (function () {
+            const hasCodes = new URLSearchParams(location.search).has('codes');
+            const tabS = document.getElementById('tab-search'), tabE = document.getElementById('tab-exams');
+            const results = document.getElementById('results');
+            function setTab() {
+                const inResults = results.getBoundingClientRect().top < window.innerHeight * 0.5;
+                tabE.classList.toggle('on', inResults);
+                tabS.classList.toggle('on', !inResults);
+            }
+            if (window.matchMedia('(max-width:900px)').matches && hasCodes) results.scrollIntoView();
+            window.addEventListener('scroll', setTab, { passive: true });
+            setTab();
+        })();
     </script>
 </body>
+
 </html>

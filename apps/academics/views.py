@@ -3,7 +3,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, render
 
 from rest_framework import status, viewsets
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
 
@@ -179,19 +179,28 @@ def system_status(request):
 
 
 @api_view(["POST"])
+@authentication_classes([])
 @permission_classes([AllowAny])
 def portal_sync_exams(request):
-    """API view to sync exams with the university portal for a specific user."""
+    """API view to sync class timetable rows and matched exams with the university portal."""
     import json
     data = json.loads(request.body) if request.body else request.data
-    adm, pwd = data.get('admission_number'), data.get('password')
+    adm = (data.get("admission_number") or "").strip()
+    pwd = data.get("password") or ""
 
     if not adm or not pwd:
         return Response({"error": "Required fields missing"}, status=status.HTTP_400_BAD_REQUEST)
 
-    codes = scrape_portal(adm, pwd)
-    if isinstance(codes, dict) and "error" in codes:
-        return Response(codes, status=status.HTTP_400_BAD_REQUEST)
+    result = scrape_portal(adm, pwd)
+    if isinstance(result, dict) and "error" in result:
+        return Response(result, status=status.HTTP_400_BAD_REQUEST)
+
+    if isinstance(result, dict):
+        codes = result.get("codes", [])
+        classes = result.get("classes", [])
+    else:
+        codes = result
+        classes = []
 
     unit_codes = normalize_course_codes(codes)
     # Use the same prefix matching as the public search page so the count shown
@@ -202,7 +211,8 @@ def portal_sync_exams(request):
     return Response({
         "count": len(matched_exams),
         "codes_found": unit_codes,
-        "exams": serializer.data
+        "classes": classes,
+        "exams": serializer.data,
     })
 
 

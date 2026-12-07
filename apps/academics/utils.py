@@ -1,11 +1,128 @@
+import re
+
 import requests
 from bs4 import BeautifulSoup
-import re
+
+from config.utils import parse_time_range
+
+
+def _clean_portal_day(day_raw):
+    d = str(day_raw or "").upper()
+    if "MON" in d:
+        return "Monday"
+    if "TUE" in d:
+        return "Tuesday"
+    if "WED" in d:
+        return "Wednesday"
+    if "THU" in d:
+        return "Thursday"
+    if "FRI" in d:
+        return "Friday"
+    if "SAT" in d:
+        return "Saturday"
+    if "SUN" in d:
+        return "Sunday"
+    return "Monday"
+
+
+def _parse_portal_period(period_raw):
+    start_t, end_t, duration = parse_time_range(period_raw)
+    if start_t and end_t and duration > 0:
+        return start_t.strftime("%H:%M"), end_t.strftime("%H:%M")
+    return "08:00", "10:00"
+
+
+def _parse_portal_timetable_html(html):
+    """
+    Parse the Daystar Student Portal timetable HTML table.
+    Returns `{"codes": [...], "classes": [...]}` or `{"error": ...}`.
+    """
+    soup = BeautifulSoup(html, "html.parser")
+
+    table = None
+    all_tables = soup.find_all("table")
+    for t in all_tables:
+        text = t.get_text().upper()
+        if "UNIT" in text and ("DAY" in text or "PERIOD" in text or "LECTURE ROOM" in text):
+            table = t
+            break
+
+    if not table:
+        return {"error": f"Timetable table not found on the portal page (Found {len(all_tables)} tables). Check failed_table_portal.html", "save_debug": True}
+
+    rows = table.find_all("tr")
+    has_my_timetable_header = any("MY TIMETABLE" in r.get_text(separator=" ", strip=True).upper() for r in rows)
+    collecting = not has_my_timetable_header
+
+    course_codes = []
+    seen_codes = set()
+    classes = []
+
+    for row in rows:
+        row_text = row.get_text(separator=" ", strip=True).upper()
+
+        if "MY TIMETABLE" in row_text:
+            collecting = True
+            continue
+
+        if "COURSES IN TIMETABLE" in row_text:
+            break
+
+        if not collecting:
+            continue
+
+        cells = row.find_all("td")
+        if len(cells) < 2:
+            continue
+
+        unit_raw = " ".join(cells[0].get_text(strip=True).split())
+        unit_upper = unit_raw.upper()
+        if not unit_raw or unit_upper == "UNIT" or "COURSE" in unit_upper:
+            continue
+
+        clean_unit = re.sub(r"[^A-Z0-9]", "", unit_upper)
+        section_raw = " ".join(cells[1].get_text(strip=True).split())
+        section_part = section_raw.split("-")[0].strip().upper() if section_raw else ""
+
+        if len(clean_unit) >= 3:
+            full_code = f"{clean_unit}{section_part}"
+            if full_code not in seen_codes:
+                seen_codes.add(full_code)
+                course_codes.append(full_code)
+
+        if len(cells) >= 5:
+            day_raw = " ".join(cells[2].get_text(strip=True).split())
+            period_raw = " ".join(cells[3].get_text(strip=True).split())
+            campus_raw = " ".join(cells[4].get_text(strip=True).split())
+            venue_raw = " ".join(cells[5].get_text(strip=True).split()) if len(cells) > 5 else ""
+            lecturer_raw = " ".join(cells[6].get_text(strip=True).split()) if len(cells) > 6 else ""
+
+            display_code = f"{unit_raw} {section_part}" if section_part else unit_raw
+            start_time, end_time = _parse_portal_period(period_raw)
+
+            classes.append(
+                {
+                    "code": display_code,
+                    "unit": unit_raw,
+                    "section": section_raw,
+                    "title": f"Class: {display_code}",
+                    "day_of_week": _clean_portal_day(day_raw),
+                    "start_time": start_time,
+                    "end_time": end_time,
+                    "period": period_raw,
+                    "campus": campus_raw,
+                    "venue": venue_raw,
+                    "lecturer": lecturer_raw,
+                }
+            )
+
+    return {"codes": course_codes, "classes": classes}
+
 
 def scrape_portal(admission_number, password):
     """
-    Scrapes the Daystar Student Portal to find the student's current unit codes.
-    Returns a list of unique course codes (e.g., ['ACS401', 'BIL112']).
+    Scrapes the Daystar Student Portal to find the student's current unit codes and class timetable rows.
+    Returns `{"codes": [...], "classes": [...]}` on success, or `{"error": ...}` on failure.
     """
     LOGIN_URL = "https://student.daystar.ac.ke/"
     # The screenshot shows capitalization: StudentTimeTable
@@ -83,62 +200,14 @@ def scrape_portal(admission_number, password):
                  return {"error": "Portal authentication failed (AJAX response ok but session not established). check failed_sync_portal.html"}
 
         # 5. Parse Timetable
-        soup = BeautifulSoup(timetable_response.text, "html.parser")
-        
-        # Broad Search for any table containing "Unit" and "Period" or "Day"
-        table = None
-        all_tables = soup.find_all("table")
-        for t in all_tables:
-            text = t.get_text().upper()
-            if "UNIT" in text and ("DAY" in text or "PERIOD" in text or "LECTURE ROOM" in text):
-                table = t
-                break
-        
-        if not table:
-            # SAVE FOR DEBUGGING
-            with open("failed_table_portal.html", "w", encoding="utf-8") as f:
-                f.write(timetable_response.text)
-            return {"error": f"Timetable table not found on the portal page (Found {len(all_tables)} tables). Check failed_table_portal.html"}
-        
-        if not table:
-            return {"error": "Timetable table not found on the portal page."}
+        parsed = _parse_portal_timetable_html(timetable_response.text)
+        if "error" in parsed:
+            if parsed.pop("save_debug", False):
+                with open("failed_table_portal.html", "w", encoding="utf-8") as f:
+                    f.write(timetable_response.text)
+            return parsed
 
-        course_codes = set()
-        rows = table.find_all("tr")
-        
-        collecting = False
-        for row in rows:
-            row_text = row.get_text(separator=" ", strip=True).upper()
-            
-            # 1. Start collecting after the "My Timetable" header row
-            if "MY TIMETABLE" in row_text:
-                collecting = True
-                continue
-            
-            # 2. Stop collecting when we hit the "Courses in Timetable" section
-            if "COURSES IN TIMETABLE" in row_text:
-                break
-            
-            if not collecting:
-                continue
-
-            cells = row.find_all("td")
-            if len(cells) >= 2:
-                # 1. Extract base code (e.g., ACS-413 -> ACS413)
-                unit_text = cells[0].get_text(strip=True).upper()
-                clean_unit = re.sub(r'[^A-Z0-9]', '', unit_text)
-                
-                # 2. Extract section identifier (e.g., A-ATH -> A)
-                section_text = cells[1].get_text(strip=True).upper()
-                # Take the part before the hyphen
-                section_part = section_text.split('-')[0].strip()
-                
-                # 3. Combine for precise matching (e.g., ACS413A)
-                if len(clean_unit) >= 3:
-                    full_code = f"{clean_unit}{section_part}"
-                    course_codes.add(full_code)
-
-        return list(course_codes)
+        return parsed
 
     except requests.exceptions.RequestException as e:
         return {"error": f"Portal connection failed: {str(e)}"}

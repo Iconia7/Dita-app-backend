@@ -12,6 +12,7 @@ from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
 
 from apps.academics.models import Exam
+from apps.academics.utils import _parse_portal_timetable_html
 from apps.academics.views import normalize_course_codes, public_exam_search
 from config.utils import parse_time_range, process_nursing_exam_docx
 
@@ -92,6 +93,71 @@ class ExamCodeSearchTests(TestCase):
                 content_type="application/json",
             )
         self.assertEqual(response.json()["count"], 0)
+        self.assertEqual(response.json()["classes"], [])
+
+    def test_portal_sync_returns_classes_and_ignores_stale_bearer_token(self):
+        scraped = {
+            "codes": ["ACS401A"],
+            "classes": [
+                {
+                    "code": "ACS-401 A",
+                    "unit": "ACS-401",
+                    "section": "A-ATH",
+                    "title": "Class: ACS-401 A",
+                    "day_of_week": "Tuesday",
+                    "start_time": "10:00",
+                    "end_time": "13:00",
+                    "period": "10:00 AM-01:00 PM",
+                    "campus": "ATHI",
+                    "venue": "COMPLAB3",
+                    "lecturer": "Lincoln Kithandi",
+                }
+            ],
+        }
+        with mock.patch("apps.academics.views.scrape_portal", return_value=scraped):
+            response = self.client.post(
+                "/api/portal-sync/",
+                data={"admission_number": " 22-0001 ", "password": "x"},
+                content_type="application/json",
+                HTTP_AUTHORIZATION="Bearer expired.invalid.token",
+            )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["count"], 1)
+        self.assertEqual(data["codes_found"], ["ACS401A"])
+        self.assertEqual(len(data["classes"]), 1)
+        self.assertEqual(data["classes"][0]["venue"], "COMPLAB3")
+
+
+class PortalHtmlParserTests(unittest.TestCase):
+    def test_parses_my_timetable_classes_and_stops_at_courses_section(self):
+        html = """
+        <table class="table table-hover">
+          <tr><th>Unit</th><th>Section</th><th>Day of Week</th><th>Period</th><th>Campus</th><th>Lecture Room</th><th>Lecturer</th></tr>
+          <tr><td colspan="7">My Timetable</td></tr>
+          <tr><td>ACS-442</td><td>A-ATH</td><td>TUESDAY</td><td>10:00 AM-01:00 PM</td><td>ATHI</td><td>COMPLAB3</td><td>Lincoln   Kithandi</td></tr>
+          <tr><td>INS-212</td><td>B-NRB</td><td>MONDAY</td><td>02:10 PM-05:10 PM</td><td>NRB</td><td>DAC 201</td><td>Jane   Doe</td></tr>
+          <tr><td colspan="7">Courses in Timetable</td></tr>
+          <tr><td>ENG-111</td><td>A-ATH</td><td>FRIDAY</td><td>08:00 AM-10:00 AM</td><td>ATHI</td><td>BCC1</td><td>Other</td></tr>
+        </table>
+        """
+        result = _parse_portal_timetable_html(html)
+        self.assertEqual(result["codes"], ["ACS442A", "INS212B"])
+        self.assertEqual(len(result["classes"]), 2)
+        first = result["classes"][0]
+        self.assertEqual(first["code"], "ACS-442 A")
+        self.assertEqual(first["title"], "Class: ACS-442 A")
+        self.assertEqual(first["day_of_week"], "Tuesday")
+        self.assertEqual(first["start_time"], "10:00")
+        self.assertEqual(first["end_time"], "13:00")
+        self.assertEqual(first["venue"], "COMPLAB3")
+        self.assertEqual(first["lecturer"], "Lincoln Kithandi")
+        self.assertEqual(result["classes"][1]["start_time"], "14:10")
+        self.assertEqual(result["classes"][1]["end_time"], "17:10")
+
+    def test_missing_table_returns_error(self):
+        result = _parse_portal_timetable_html("<html><body><p>Empty</p></body></html>")
+        self.assertIn("error", result)
 
 
 class ParseTimeRangeTests(unittest.TestCase):

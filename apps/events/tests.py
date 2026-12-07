@@ -1,10 +1,13 @@
+from unittest import mock
+
 from django.test import TestCase
-from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from apps.users.models import User
+
 from .admin import HackFestRegistrationResource
-from .models import HackFestRegistration
+from .models import Announcement, HackFestRegistration
 
 
 class HackFestRegistrationTests(TestCase):
@@ -155,3 +158,68 @@ class HackFestRegistrationTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         reg = HackFestRegistration.objects.get(email="williamkengere231670@daystar.ac.ke")
         self.assertEqual(reg.student_id, "23-1670")
+
+
+class AnnouncementPushSignalTests(TestCase):
+    def test_batches_over_500_tokens_without_raising_value_error(self):
+        users = [
+            User(username=f"u{i}", fcm_token=f"tok_{i}")
+            for i in range(505)
+        ]
+        # Add duplicate and whitespace-only tokens to verify deduplication/filtering
+        users.append(User(username="dup", fcm_token=" tok_0 "))
+        users.append(User(username="blank", fcm_token="   "))
+        User.objects.bulk_create(users)
+
+        batch_sizes = []
+
+        def fake_send(multicast_msg):
+            batch_sizes.append(len(multicast_msg.tokens))
+            resp = mock.Mock()
+            resp.success_count = len(multicast_msg.tokens)
+            resp.failure_count = 0
+            return resp
+
+        with (
+            mock.patch("apps.events.signals.firebase_admin._apps", {"[DEFAULT]": object()}),
+            mock.patch("apps.events.signals.messaging.send_each_for_multicast", side_effect=fake_send),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            ann = Announcement.objects.create(title="Exam Notice", message="Timetable updated", is_active=True)
+
+        self.assertIsNotNone(ann.pk)
+        self.assertEqual(batch_sizes, [500, 5])
+
+    def test_fcm_failure_does_not_crash_announcement_creation(self):
+        User.objects.create(username="u1", fcm_token="tok_1")
+
+        with (
+            mock.patch("apps.events.signals.firebase_admin._apps", {"[DEFAULT]": object()}),
+            mock.patch(
+                "apps.events.signals.messaging.send_each_for_multicast",
+                side_effect=RuntimeError("FCM down"),
+            ),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            ann = Announcement.objects.create(title="Notice", message="Still saves", is_active=True)
+
+        self.assertTrue(Announcement.objects.filter(pk=ann.pk).exists())
+
+    def test_skips_when_firebase_not_initialized_or_inactive(self):
+        User.objects.create(username="u1", fcm_token="tok_1")
+
+        with (
+            mock.patch("apps.events.signals.firebase_admin._apps", {}),
+            mock.patch("apps.events.signals.messaging.send_each_for_multicast") as mock_send,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            Announcement.objects.create(title="No Firebase", message="Body", is_active=True)
+            mock_send.assert_not_called()
+
+        with (
+            mock.patch("apps.events.signals.firebase_admin._apps", {"[DEFAULT]": object()}),
+            mock.patch("apps.events.signals.messaging.send_each_for_multicast") as mock_send,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            Announcement.objects.create(title="Draft", message="Body", is_active=False)
+            mock_send.assert_not_called()

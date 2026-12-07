@@ -22,7 +22,7 @@ class ExamCodeSearchTests(TestCase):
     def setUpTestData(cls):
         cls.rf = RequestFactory()
         start = timezone.make_aware(datetime(2026, 12, 18, 8, 30))
-        for code in ("NUR422", "NUR320", "NUR320R", "ACS401A"):
+        for code in ("NUR422", "NUR229", "NUR123R", "NUR320", "NUR320R", "NUP225U", "NUP320", "ACS401A"):
             Exam.objects.create(
                 course_code=code, title=code, date=start, end_time=time(11, 30), venue="ATHI RIVER - DMMLC"
             )
@@ -32,9 +32,46 @@ class ExamCodeSearchTests(TestCase):
 
     def test_normalize_course_codes_strips_whitespace_and_deduplicates(self):
         self.assertEqual(
-            normalize_course_codes([" nur 422 ", "NUR\t422", "", "  ", "acs 401 a"]),
-            ["NUR422", "ACS401A"],
+            normalize_course_codes([" nur 422 ", "NUR-422", "NUR\t422", "", " - ", "acs-401 a", "NUR-229R A"]),
+            ["NUR422", "ACS401A", "NUR229RA"],
         )
+
+    def test_nursing_portal_section_and_track_suffix_matching(self):
+        # NUR229RA -> NUR229, NUR422A -> NUR422, NUR320RA -> NUR320R (prefers most specific over NUR320),
+        # NUR123A -> NUR123R, NUP225UA -> NUP225U, NUP320UA -> NUP320
+        query = "NUR229RA, NUR422A, NUR320RA, NUR123A, NUP225UA, NUP320UA"
+        html = public_exam_search(self.rf.get("/public/exams/", {"codes": query})).content.decode("utf-8")
+        for expected in ("NUR229", "NUR422", "NUR320R", "NUR123R", "NUP225U", "NUP320"):
+            self.assertIn(f'data-code="{expected}"', html)
+        # NUR320RA must pick NUR320R and NOT also include NUR320
+        self.assertNotIn('data-code="NUR320"', html)
+
+        # NUP225A (missing U in portal) matches NUP225U
+        nup_html = public_exam_search(self.rf.get("/public/exams/", {"codes": "NUP-225 A"})).content.decode("utf-8")
+        self.assertIn('data-code="NUP225U"', nup_html)
+
+        # Sibling sections and cross-campus prefixes must NEVER cross-match
+        bad_html = public_exam_search(self.rf.get("/public/exams/", {"codes": "ACS401B, NUR225A"})).content.decode("utf-8")
+        self.assertNotIn('<article class="exam"', bad_html)
+
+    def test_portal_sync_matches_nursing_ra_codes_and_matches_public_page_count(self):
+        with mock.patch(
+            "apps.academics.views.scrape_portal",
+            return_value={"codes": ["NUR229RA", "NUR320RA", "NUP320UA", "ACS401B"], "classes": []},
+        ):
+            response = self.client.post(
+                "/api/portal-sync/",
+                data={"admission_number": "22-0001", "password": "x"},
+                content_type="application/json",
+            )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        matched_codes = {e["course_code"] for e in data["exams"]}
+        self.assertEqual(matched_codes, {"NUR229", "NUR320R", "NUP320"})
+        page_html = public_exam_search(
+            self.rf.get("/public/exams/", {"codes": ",".join(data["codes_found"])})
+        ).content.decode("utf-8")
+        self.assertEqual(data["count"], page_html.count('<article class="exam"'))
 
     def test_public_search_ignores_spaces_and_case_and_renders_end_time(self):
         request = self.rf.get("/public/exams/", {"codes": "nur 422, acs 401"})

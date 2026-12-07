@@ -20,10 +20,12 @@ def scrape_portal(admission_number, password):
         "Referer": "https://student.daystar.ac.ke/",
     })
 
+    PORTAL_TIMEOUT = 30
+
     try:
         # 1. Start Session
         # Hit the root to get initial load-balancer/session cookies
-        session.get("https://student.daystar.ac.ke/", timeout=15)
+        session.get("https://student.daystar.ac.ke/", timeout=PORTAL_TIMEOUT)
         
         # 2. AJAX Login (Mirroring portal's jQuery AJAX exactly)
         LOGIN_API_URL = "https://student.daystar.ac.ke/Login/LoginUser"
@@ -48,7 +50,7 @@ def scrape_portal(admission_number, password):
             LOGIN_API_URL, 
             json=login_payload, 
             headers=headers,
-            timeout=15, 
+            timeout=PORTAL_TIMEOUT, 
         )
         
         # 3. Check for Login Success
@@ -66,13 +68,13 @@ def scrape_portal(admission_number, password):
 
         # 4. Navigate to Timetable
         # Try primary URL case
-        timetable_response = session.get(TIMETABLE_URL, timeout=15)
+        timetable_response = session.get(TIMETABLE_URL, timeout=PORTAL_TIMEOUT)
         
         # Verify we didn't get kicked back to login
         if "Account/Login" in timetable_response.url or "Login/Index" in timetable_response.url:
              # Fallback: try the other capitalization
              alt_url = "https://student.daystar.ac.ke/Course/StudentTimetable"
-             timetable_response = session.get(alt_url, timeout=15)
+             timetable_response = session.get(alt_url, timeout=PORTAL_TIMEOUT)
              
              if "Account/Login" in timetable_response.url or "Login/Index" in timetable_response.url:
                  # SAVE FAILED HTML FOR DEBUGGING

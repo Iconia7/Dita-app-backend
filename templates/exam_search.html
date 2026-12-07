@@ -1123,7 +1123,7 @@
             showLoading("Signing in to the portal…");
 
             const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 60000);
+            const timeoutId = setTimeout(() => controller.abort(), 70000);
 
             try {
                 const response = await fetch('/api/portal-sync/', {
@@ -1169,7 +1169,7 @@
             } catch (err) {
                 let errorMsg = "Sync failed. Please try again.";
                 if (err.name === 'AbortError') {
-                    errorMsg = "Sync timed out after 60 seconds. The portal is slow or the connection dropped.";
+                    errorMsg = "Sync timed out after 70 seconds. The portal is slow or the connection dropped.";
                 } else if (err instanceof TypeError) {
                     errorMsg = "Couldn't reach the server. Check your internet connection. If you're online, an ad-blocker or browser shield (e.g. Brave Shields) may be blocking the request.";
                 }

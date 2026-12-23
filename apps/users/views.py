@@ -1,15 +1,18 @@
 import os
 import hmac
-import random
+import logging
+import secrets
 import requests
 from datetime import timedelta
-from django.db.models import Q
+from django.conf import settings
+from django.db import transaction
+from django.db.models import Q, Sum
 from django.utils import timezone
 from django.core.exceptions import ValidationError
 from django.contrib.auth.password_validation import validate_password
 
 from firebase_admin import auth
-from rest_framework import generics, permissions, viewsets
+from rest_framework import generics, mixins, permissions, viewsets
 from rest_framework.decorators import action, api_view, authentication_classes, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -17,7 +20,9 @@ from rest_framework.throttling import AnonRateThrottle
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from .models import Achievement, User, UserAchievement, PhoneOTP
+from apps.academics.models import Semester
+
+from .models import Achievement, PhoneOTP, PointsEntry, SnakeGame, User, UserAchievement
 from .serializers import (
     AchievementSerializer,
     MyTokenObtainPairSerializer,
@@ -27,6 +32,20 @@ from .serializers import (
 )
 
 
+logger = logging.getLogger(__name__)
+
+
+class LoginThrottle(AnonRateThrottle):
+    """Slow down password guessing on one account without blocking everyone else on the campus network."""
+
+    scope = "login"
+    rate = "30/hour"
+
+    def get_cache_key(self, request, view):
+        account = str(request.data.get("username") or "").strip().lower()
+        return self.cache_format % {"scope": self.scope, "ident": f"{self.get_ident(request)}:{account}"}
+
+
 class MyTokenObtainPairView(TokenObtainPairView):
     """
     Custom view for obtaining JWT tokens, using the MyTokenObtainPairSerializer
@@ -34,6 +53,7 @@ class MyTokenObtainPairView(TokenObtainPairView):
     """
 
     serializer_class = MyTokenObtainPairSerializer
+    throttle_classes = [LoginThrottle]
 
 
 class RegisterView(generics.CreateAPIView):
@@ -44,8 +64,21 @@ class RegisterView(generics.CreateAPIView):
     serializer_class = RegisterSerializer
 
 
-class UserViewSet(viewsets.ModelViewSet):
-    """ViewSet for managing user profiles, including retrieval and updating of user information."""
+MAX_GAME_POINTS = 200
+
+
+def _as_int(value):
+    """A whole number from the app, or 0 when it is missing or not a number."""
+    try:
+        return int(value)
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
+class UserViewSet(
+    mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.UpdateModelMixin, viewsets.GenericViewSet
+):
+    """Students see and edit their own profile only. Staff can reach everyone's."""
 
     queryset = User.objects.all()
     serializer_class = UserSerializer
@@ -54,27 +87,49 @@ class UserViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         """Override the get_queryset method to allow filtering users by username or admission number using query parameters."""
-        queryset = User.objects.all()
+        queryset = User.objects.all().order_by("id")
+        if not self.request.user.is_staff:
+            queryset = queryset.filter(pk=self.request.user.pk)
         search_term = self.request.query_params.get("username")
         if search_term is not None:
             queryset = queryset.filter(Q(username__iexact=search_term) | Q(admission_number__iexact=search_term))
         return queryset
 
+    def update(self, request, *args, **kwargs):
+        """The app sends only the fields it edits, even with PUT."""
+        kwargs["partial"] = True
+        return super().update(request, *args, **kwargs)
+
+    def perform_update(self, serializer):
+        """Save the profile. A phone's notification token belongs to whoever signed in on it last."""
+        token = serializer.validated_data.get("fcm_token")
+        if token:
+            User.objects.filter(fcm_token=token).exclude(pk=serializer.instance.pk).update(fcm_token=None)
+        serializer.save()
+
     @action(detail=False, methods=["post"], permission_classes=[IsAuthenticated])
+    @transaction.atomic
     def update_game_stats(self, request):
         """Custom action to update user game statistics and points based on the game type and results."""
-        user = request.user
+        # Locked so two results arriving together are both counted
+        user = User.objects.select_for_update().get(pk=request.user.pk)
         game_type = request.data.get("game_type")
         points_earned = 0
 
         # Update stats and calculate points based on the game type and results
         if game_type == "snake":
-            high_score = request.data.get("high_score", 0)
-            score = request.data.get("score", 0)
-            if high_score > user.snake_high_score:
-                user.snake_high_score = high_score
-            user.snake_games_played += 1
-            points_earned = score // 10
+            # The app sends the running score several times a game, so add only what is new since last time.
+            score = min(max(0, _as_int(request.data.get("score"))), 1_000_000)
+            session_id = str(request.data.get("session_id") or "")[:64]
+            game, is_new = SnakeGame.for_sync(user, session_id, score)
+            game_points = min(score // 10, MAX_GAME_POINTS)
+            points_earned = max(0, game_points - game.points)
+            game.points += points_earned
+            game.score = max(game.score, score)
+            game.last_synced = timezone.now()
+            game.save()
+            user.snake_high_score = max(user.snake_high_score, game.score)
+            user.snake_games_played += is_new
 
         # Update stats and calculate points for binary game based on difficulty and results
         elif game_type == "binary":
@@ -97,16 +152,28 @@ class UserViewSet(viewsets.ModelViewSet):
 
         # Update stats and calculate points for RAM game based on levels completed and results
         elif game_type == "ram":
-            levels = request.data.get("levels_completed", 0)
-            points_earned = request.data.get("points", 0)
+            levels = min(max(0, _as_int(request.data.get("levels_completed"))), 1_000_000)
+            points_earned = _as_int(request.data.get("points"))
             user.ram_levels_completed = max(user.ram_levels_completed, levels)
             user.ram_games_played += 1
 
         # Prevent absurd point injections (Cheat Prevention)
-        points_earned = min(max(0, int(points_earned)), 200) 
-        
+        points_earned = min(max(0, points_earned), MAX_GAME_POINTS)
+
         user.points += points_earned
-        user.save()
+        user.save(
+            update_fields=[
+                "points",
+                "snake_high_score",
+                "snake_games_played",
+                "binary_wins_easy",
+                "binary_wins_medium",
+                "binary_wins_hard",
+                "binary_games_played",
+                "ram_levels_completed",
+                "ram_games_played",
+            ]
+        )
 
         return Response(
             {
@@ -122,17 +189,68 @@ class UserViewSet(viewsets.ModelViewSet):
         )
 
 
+LEADERBOARD_SIZE = 20
+RANK_CHANGE_WINDOW = timedelta(days=7)
+
+
+def _ranked(points_by_user):
+    """User ids with points, best first. Ties keep a stable order."""
+    scored = [(user_id, points) for user_id, points in points_by_user.items() if points > 0]
+    return [user_id for user_id, _ in sorted(scored, key=lambda pair: (-pair[1], pair[0]))]
+
+
+def _sum_by_user(entries):
+    return dict(entries.values_list("user").annotate(total=Sum("amount")))
+
+
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def get_leaderboard(request):
-    """API view to retrieve the top 20 students based on their points, including their username, program, points, and avatar URL."""
-    top_students = User.objects.filter(points__gt=0).order_by("-points")[:20]
+    """
+    API view to retrieve the top 20 students by points.
+
+    `?period=semester` counts only points earned in the running semester. `rank_change` is the number of
+    places gained in the last seven days (null for someone who was not ranked then). A signed-in student
+    outside the top 20 is added at the end with their real rank.
+    """
+    entries = PointsEntry.objects.all()
+    if request.query_params.get("period") == "semester":
+        semester = Semester.current()
+        if semester is None:
+            return Response([])
+        entries = entries.filter(created_at__date__gte=semester.starts_on, created_at__date__lte=semester.ends_on)
+        totals = _sum_by_user(entries)
+    else:
+        totals = dict(User.objects.filter(points__gt=0).values_list("id", "points"))
+
+    recent = _sum_by_user(entries.filter(created_at__gte=timezone.now() - RANK_CHANGE_WINDOW))
+    # Someone may have dropped to zero since, so look at everyone who appears in either set.
+    before = {user_id: totals.get(user_id, 0) - recent.get(user_id, 0) for user_id in totals.keys() | recent.keys()}
+    ranking = _ranked(totals)
+    ranks = {user_id: rank for rank, user_id in enumerate(ranking, start=1)}
+    old_ranks = {user_id: rank for rank, user_id in enumerate(_ranked(before), start=1)}
+
+    shown = ranking[:LEADERBOARD_SIZE]
+    if request.user.is_authenticated and ranks.get(request.user.id, 0) > LEADERBOARD_SIZE:
+        shown.append(request.user.id)
+
+    users = User.objects.in_bulk(shown)
     data = []
-    for user in top_students:
+    for user_id in shown:
+        user = users[user_id]
         avatar_url = user.avatar.url if user.avatar else None
         if avatar_url and not avatar_url.startswith("http"):
             avatar_url = request.build_absolute_uri(avatar_url)
-        data.append({"username": user.username, "program": user.program, "points": user.points, "avatar": avatar_url})
+        data.append(
+            {
+                "rank": ranks[user_id],
+                "rank_change": old_ranks[user_id] - ranks[user_id] if user_id in old_ranks else None,
+                "username": user.username,
+                "program": user.program,
+                "points": totals[user_id],
+                "avatar": avatar_url,
+            }
+        )
     return Response(data)
 
 
@@ -167,9 +285,13 @@ def reset_password_phone(request):
         return Response({"error": f"No student found with number {verified_phone}"}, status=404)
     if not new_password:
         return Response({"error": "New password is required"}, status=400)
+    try:
+        validate_password(new_password, user)
+    except ValidationError as e:
+        return Response({"error": " ".join(e.messages)}, status=400)
 
     user.set_password(new_password)
-    user.save()
+    user.save(update_fields=["password"])
     return Response({"message": "Password reset successfully!"})
 
 
@@ -203,9 +325,11 @@ def send_otp_sms(phone_number, otp):
     is_sandbox = os.environ.get("AFRICAS_TALKING_IS_SANDBOX", "True").lower() == "true"
 
     if not api_key:
-        print("Warning: AFRICAS_TALKING_API_KEY not set. OTP sending logged locally.")
+        if not settings.DEBUG:
+            logger.error("AFRICAS_TALKING_API_KEY is not set, so password reset codes can't be sent.")
+            return False
+        # Without an API key, show the code to the developer instead of texting it
         print(f"SMS OTP for {phone_number}: {otp}")
-        # In development environment without API keys, mock success to allow testing/flow completion
         return True
 
     url = (
@@ -243,21 +367,34 @@ def send_otp_sms(phone_number, otp):
         return False
 
 
-class OTPRequestThrottle(AnonRateThrottle):
-    """Custom throttle to limit OTP request requests to 5 per hour per IP."""
-    rate = '5/hour'
+class OTPNetworkThrottle(AnonRateThrottle):
+    """Limit codes requested from one network. Everyone on campus Wi-Fi shares an address."""
+
+    scope = "otp_network"
+    rate = "60/hour"
+
+
+class OTPPhoneThrottle(AnonRateThrottle):
+    """Limit codes sent to one phone number."""
+
+    scope = "otp_phone"
+    rate = "5/hour"
+
+    def get_cache_key(self, request, view):
+        phone = format_phone_number(str(request.data.get("phone_number") or ""))
+        return self.cache_format % {"scope": self.scope, "ident": phone}
 
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
-@throttle_classes([OTPRequestThrottle])
+@throttle_classes([OTPNetworkThrottle, OTPPhoneThrottle])
 def request_otp(request):
     """API view to request a password reset OTP, sent via Africa's Talking SMS."""
     phone_number = request.data.get("phone_number")
     if not phone_number:
         return Response({"error": "Phone number is required"}, status=400)
 
-    phone_number = phone_number.strip()
+    phone_number = str(phone_number).strip()
     user = get_user_by_phone(phone_number)
     if not user:
         return Response({"error": "No student found with this phone number"}, status=404)
@@ -274,7 +411,7 @@ def request_otp(request):
         )
 
     # Generate a random 6-digit OTP
-    otp = str(random.randint(100000, 999999))
+    otp = str(secrets.randbelow(900000) + 100000)
 
     # Send the OTP via Africa's Talking
     success = send_otp_sms(formatted_recipient, otp)
@@ -302,9 +439,9 @@ def reset_password_otp(request):
     if not phone_number or not otp or not new_password:
         return Response({"error": "Phone number, OTP, and new password are required"}, status=400)
 
-    phone_number = phone_number.strip()
-    otp = otp.strip()
-    new_password = new_password.strip()
+    phone_number = str(phone_number).strip()
+    otp = str(otp).strip()
+    new_password = str(new_password).strip()
 
     formatted_phone = format_phone_number(phone_number)
 
@@ -346,7 +483,7 @@ def reset_password_otp(request):
 
     # Update password
     user.set_password(new_password)
-    user.save()
+    user.save(update_fields=["password"])
 
     # Clean up OTP record
     otp_record.delete()
@@ -370,7 +507,7 @@ def change_password(request):
         return Response({"error": "Wrong old password"}, status=400)
 
     user.set_password(new_pass)
-    user.save()
+    user.save(update_fields=["password"])
     return Response({"message": "Password updated successfully!"})
 
 

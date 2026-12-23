@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.utils import timezone
@@ -28,7 +30,8 @@ class User(AbstractUser):
         """Calculate the attendance percentage based on attended events and total events."""
         from apps.events.models import Event
 
-        total_events = Event.objects.count()
+        # Events still to come can't have been missed yet
+        total_events = Event.objects.filter(date__lte=timezone.now()).count()
 
         if total_events == 0:
             return 0
@@ -37,7 +40,7 @@ class User(AbstractUser):
         attended_count = self.attended_events.count()
 
         # Calculate Percentage
-        return int((attended_count / total_events) * 100)
+        return min(100, int((attended_count / total_events) * 100))
 
     @property
     def is_active_member(self):
@@ -45,6 +48,53 @@ class User(AbstractUser):
         if self.membership_expiry and self.membership_expiry > timezone.now():
             return True
         return False
+
+
+class PointsEntry(models.Model):
+    """One change to a user's points. Written by a signal, so every change is dated."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="points_entries")
+    amount = models.IntegerField()
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    def __str__(self):
+        return f"{self.user.username} {self.amount:+d}"
+
+
+class SnakeGame(models.Model):
+    """
+    One game of Data Snake. The app sends the running score several times during a game,
+    so the points already given for that game are kept here and only the difference is added.
+    """
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="snake_games")
+    session_id = models.CharField(max_length=64, blank=True, default="", help_text="Empty for older app versions")
+    score = models.PositiveIntegerField(default=0)
+    points = models.PositiveIntegerField(default=0)
+    last_synced = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "session_id"], condition=~models.Q(session_id=""), name="unique_snake_session"
+            )
+        ]
+
+    # An older app version sends no session id: a score that has not dropped, sent soon after, is the same game.
+    SAME_GAME_WITHIN = timedelta(minutes=15)
+
+    @classmethod
+    def for_sync(cls, user, session_id, score):
+        """Return (game, is_new) for a score sent by the app."""
+        if session_id:
+            return cls.objects.get_or_create(user=user, session_id=session_id)
+        game = cls.objects.filter(user=user, session_id="").order_by("-last_synced", "-id").first()
+        if game and score >= game.score and game.last_synced >= timezone.now() - cls.SAME_GAME_WITHIN:
+            return game, False
+        return cls.objects.create(user=user), True
+
+    def __str__(self):
+        return f"{self.user.username} scored {self.score}"
 
 
 class Achievement(models.Model):
@@ -85,5 +135,5 @@ class PhoneOTP(models.Model):
     failed_attempts = models.IntegerField(default=0)
 
     def __str__(self):
-        return f"{self.phone_number} - {self.otp}"
+        return self.phone_number
 

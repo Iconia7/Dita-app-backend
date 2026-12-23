@@ -2,6 +2,7 @@ from django.shortcuts import render
 
 from rest_framework import filters, permissions, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
@@ -34,6 +35,19 @@ class StudyGroupViewSet(viewsets.ModelViewSet):
         """Override the perform_create method to automatically set the creator of the study group to the currently authenticated user and add them as a member of the group upon creation."""
         group = serializer.save(creator=self.request.user)
         group.members.add(self.request.user)
+
+    def check_owner(self, group):
+        """Only the student who made a group, or staff, can change or delete it."""
+        if group.creator_id != self.request.user.id and not self.request.user.is_staff:
+            raise PermissionDenied("Only the group's creator can do this.")
+
+    def perform_update(self, serializer):
+        self.check_owner(serializer.instance)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self.check_owner(instance)
+        instance.delete()
 
     @action(detail=True, methods=["post"])
     def join(self, request, pk=None):

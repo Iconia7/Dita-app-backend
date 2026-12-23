@@ -1,10 +1,14 @@
+from django.db import transaction
 from django.db.models import Sum
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import AllowAny, IsAuthenticated, IsAuthenticatedOrReadOnly
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
+
+from apps.permissions import IsStaffOrReadOnly
+from apps.users.models import User
 
 from .models import Announcement, Event, HackFestRegistration, RSVP
 from .serializers import (
@@ -19,12 +23,14 @@ class EventViewSet(viewsets.ModelViewSet):
 
     queryset = Event.objects.all().order_by("date")
     serializer_class = EventSerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsStaffOrReadOnly]
 
     def get_queryset(self):
         """Override the get_queryset method to allow filtering events by attendance using query parameters."""
         attended_by = self.request.query_params.get("attended_by")
         if attended_by:
+            if not attended_by.isdigit():
+                return Event.objects.none()
             return Event.objects.filter(checked_in_users__id=attended_by).order_by("-date")
         return Event.objects.all().order_by("date")
 
@@ -32,12 +38,14 @@ class EventViewSet(viewsets.ModelViewSet):
     def check_in(self, request, pk=None):
         """Custom action to check in a user to an event, awarding points for attendance."""
         event = self.get_object()
-        user = request.user
-        if event.checked_in_users.filter(id=user.id).exists():
-            return Response({"message": "Already checked in!"}, status=400)
-        event.checked_in_users.add(user)
-        user.points += 20
-        user.save()
+        with transaction.atomic():
+            # Locked so scanning twice in a row can't award the points twice
+            user = User.objects.select_for_update().get(pk=request.user.pk)
+            if event.checked_in_users.filter(id=user.id).exists():
+                return Response({"message": "Already checked in!"}, status=400)
+            event.checked_in_users.add(user)
+            user.points += 20
+            user.save(update_fields=["points"])
         return Response({"message": "Check-in Successful! +20 Points", "new_points": user.points})
 
     @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated])
@@ -60,7 +68,7 @@ class AnnouncementViewSet(viewsets.ModelViewSet):
 
     queryset = Announcement.objects.filter(is_active=True).order_by("-date_posted")
     serializer_class = AnnouncementSerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsStaffOrReadOnly]
 
 
 class HackFestRegistrationThrottle(AnonRateThrottle):

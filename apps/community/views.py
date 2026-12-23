@@ -2,8 +2,9 @@ from collections import OrderedDict
 
 from django.utils import timezone
 
-from rest_framework import viewsets
+from rest_framework import pagination, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import NotFound
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
 from rest_framework_simplejwt.authentication import JWTAuthentication
@@ -162,13 +163,33 @@ class StoryCommentViewSet(viewsets.ModelViewSet):
         return self.queryset
 
 
+class PostPagination(pagination.PageNumberPagination):
+    """Plain lists, split into pages only when the app asks for one. Past the end is an empty list."""
+
+    page_size = 10
+    page_size_query_param = "limit"
+    max_page_size = 50
+
+    def paginate_queryset(self, queryset, request, view=None):
+        if "page" not in request.query_params:
+            return None
+        try:
+            return super().paginate_queryset(queryset, request, view)
+        except NotFound:
+            return []
+
+    def get_paginated_response(self, data):
+        return Response(data)
+
+
 class CommunityPostViewSet(viewsets.ModelViewSet):
     """
     ViewSet for managing community posts, including listing, retrieving, creating, updating, and deleting posts, as well as custom actions for liking posts.
     This viewset also ensures that only authenticated users can create posts and that users can only modify their own posts.
     """
 
-    queryset = CommunityPost.objects.all()
+    queryset = CommunityPost.objects.order_by("-created_at", "-id")
+    pagination_class = PostPagination
     serializer_class = CommunityPostSerializer
     authentication_classes = [JWTAuthentication]
     permission_classes = [IsAuthenticatedOrReadOnly, IsOwnerOrReadOnly]

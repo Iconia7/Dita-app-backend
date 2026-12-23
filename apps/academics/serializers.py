@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import AppConfig, AppUpdate, Exam, Resource, Task
+from .models import AppConfig, AppUpdate, Exam, Resource, Task, Semester
 
 
 class ExamSerializer(serializers.ModelSerializer):
@@ -30,6 +30,14 @@ class ResourceSerializer(serializers.ModelSerializer):
     class Meta:
         model = Resource
         fields = ["id", "title", "resource_type", "link", "file", "description"]
+
+
+class SemesterSerializer(serializers.ModelSerializer):
+    """Name and dates of a semester."""
+
+    class Meta:
+        model = Semester
+        fields = ["name", "starts_on", "ends_on"]
 
 
 class AppConfigSerializer(serializers.ModelSerializer):

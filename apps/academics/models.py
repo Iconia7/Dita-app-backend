@@ -1,5 +1,7 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 
 
 class Exam(models.Model):
@@ -71,11 +73,39 @@ class AppUpdate(models.Model):
         return f"Version {self.version_code}"
 
 
+class Semester(models.Model):
+    """A teaching semester. Its dates drive the week number and the semester leaderboard."""
+
+    name = models.CharField(max_length=60, help_text='For example "Semester 1"')
+    starts_on = models.DateField(help_text="First day of week 1")
+    ends_on = models.DateField(help_text="Last day of the final week")
+
+    class Meta:
+        ordering = ["-starts_on"]
+
+    def __str__(self):
+        return f"{self.name} ({self.starts_on} to {self.ends_on})"
+
+    def clean(self):
+        """Reject a semester that ends before it starts."""
+        if self.starts_on and self.ends_on and self.ends_on <= self.starts_on:
+            raise ValidationError({"ends_on": "The semester must end after it starts."})
+
+    @classmethod
+    def current(cls):
+        """Return the semester running today, or None between semesters."""
+        today = timezone.localdate()
+        return cls.objects.filter(starts_on__lte=today, ends_on__gte=today).first()
+
+
 class AppConfig(models.Model):
     """Model representing application configuration settings, such as system message and maintenance status."""
 
     system_message = models.TextField(blank=True, null=True)
     is_under_maintenance = models.BooleanField(default=False)
+    expected_back = models.DateTimeField(
+        blank=True, null=True, help_text="When maintenance should end. Shown to students; leave empty if unknown."
+    )
     min_version_required = models.IntegerField(default=1)
 
     def __str__(self):

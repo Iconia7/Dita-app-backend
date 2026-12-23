@@ -23,7 +23,7 @@ def generate_access_token():
     api_url = "https://api.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials"
 
     try:
-        response = requests.get(api_url, auth=(consumer_key, consumer_secret))
+        response = requests.get(api_url, auth=(consumer_key, consumer_secret), timeout=10)
         response.raise_for_status()
         return response.json().get("access_token")
     except Exception as e:
@@ -72,9 +72,10 @@ def initiate_stk_push(phone_number, amount, external_reference):
 
     try:
         api_url = "https://api.safaricom.co.ke/mpesa/stkpush/v1/processrequest"
-        response = requests.post(api_url, json=payload, headers=headers)
+        response = requests.post(api_url, json=payload, headers=headers, timeout=15)
         response.raise_for_status()
         return response.json()
     except Exception as e:
-        logger.error(f"M-Pesa STK Push error: {e.response.text if hasattr(e, 'response') else e}")
+        reply = getattr(e, "response", None)
+        logger.error(f"M-Pesa STK Push error: {reply.text if reply is not None else e}")
         return None

@@ -1,20 +1,22 @@
 import re
 
+from django.contrib.admin.views.decorators import staff_member_required
 from django.core.files.storage import FileSystemStorage
+from django.db import transaction
 from django.db.models import Q
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import render
 
 from rest_framework import status, viewsets
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
-from rest_framework.permissions import AllowAny, IsAuthenticatedOrReadOnly
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from apps.users.models import User
+from apps.permissions import IsStaffOrReadOnly
 from config.utils import process_exam_excel, process_nursing_exam_docx
-from .models import AppConfig, AppUpdate, Exam, Resource, Task
+from .models import AppConfig, AppUpdate, Exam, Resource, Semester, Task
 from .serializers import (
     AppConfigSerializer, AppUpdateSerializer, ExamSerializer,
-    ResourceSerializer, TaskSerializer
+    ResourceSerializer, SemesterSerializer, TaskSerializer
 )
 from .utils import scrape_portal
 
@@ -114,39 +116,41 @@ class ExamViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class TaskViewSet(viewsets.ModelViewSet):
-    """ViewSet for managing tasks, including listing, retrieving, creating, updating, and deleting tasks."""
+    """The signed-in student's own tasks."""
 
     serializer_class = TaskSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        """Override the get_queryset method to allow filtering tasks by user ID using query parameters."""
-        user_id = self.request.query_params.get("user_id")
-        if user_id:
-            return Task.objects.filter(user_id=user_id).order_by("due_date")
-        return Task.objects.none()
+        """Students only reach their own tasks."""
+        return Task.objects.filter(user=self.request.user).order_by("due_date")
 
     def perform_create(self, serializer):
-        """Override the perform_create method to associate the created task with the user specified in the request data."""
-        user_id = self.request.data.get("user_id")
-        user = get_object_or_404(User, id=user_id)
-        serializer.save(user=user)
+        """A new task belongs to whoever added it."""
+        serializer.save(user=self.request.user)
+
+    def update(self, request, *args, **kwargs):
+        """The app sends only the fields it changes, even with PUT."""
+        kwargs["partial"] = True
+        return super().update(request, *args, **kwargs)
 
 
 class ResourceViewSet(viewsets.ModelViewSet):
     """
     ViewSet for managing resources, including listing, retrieving, creating, updating, and deleting resources.
-    The viewset allows any user to read resources but restricts write operations to authenticated users only.
+    The viewset allows any user to read resources but restricts write operations to staff.
     """
 
     queryset = Resource.objects.all()
     serializer_class = ResourceSerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsStaffOrReadOnly]
 
 
+@staff_member_required
 def upload_timetable(request):
     """
     View function to handle the upload of an Excel (.xlsx) or Word (.docx) file containing exam timetable data.
+    Staff only: an Excel upload replaces every exam.
     - Excel files: Clears the entire Exam database and imports fresh data.
     - Word files (Nursing): Appends the new exams to the existing database without clearing.
     """
@@ -163,11 +167,12 @@ def upload_timetable(request):
             # 1. Choose Parser based on extension
             if filename_lower.endswith(('.xlsx', '.xls')):
                 exams_data = process_exam_excel(file_path)
-                # Excel acts as the "Master" timetable - clear everything first
-                Exam.objects.all().delete()
-                
+                # Excel acts as the "Master" timetable - it replaces everything
+                replaces_all = True
+
             elif filename_lower.endswith('.docx'):
                 exams_data = process_nursing_exam_docx(file_path)
+                replaces_all = False
                 # Word (Nursing) acts as a supplement - DO NOT delete existing exams
                 
             else:
@@ -187,7 +192,11 @@ def upload_timetable(request):
             ]
             
             if exam_objects:
-                Exam.objects.bulk_create(exam_objects)
+                # Together, so a bad file never leaves students without a timetable
+                with transaction.atomic():
+                    if replaces_all:
+                        Exam.objects.all().delete()
+                    Exam.objects.bulk_create(exam_objects)
                 context["success"] = f"Success! Imported {len(exam_objects)} exams."
             else:
                 context["info"] = "No valid exam entries found in the file."
@@ -238,13 +247,26 @@ def system_status(request):
     return Response(AppConfigSerializer(config).data)
 
 
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def current_semester(request):
+    """API view to retrieve the semester running today. `semester` is null between semesters."""
+    semester = Semester.current()
+    return Response({"semester": SemesterSerializer(semester).data if semester else None})
+
+
 @api_view(["POST"])
 @authentication_classes([])
 @permission_classes([AllowAny])
 def portal_sync_exams(request):
     """API view to sync class timetable rows and matched exams with the university portal."""
     import json
-    data = json.loads(request.body) if request.body else request.data
+    try:
+        data = json.loads(request.body) if request.body else request.data
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
+        return Response({"error": "Required fields missing"}, status=status.HTTP_400_BAD_REQUEST)
     adm = (data.get("admission_number") or "").strip()
     pwd = data.get("password") or ""
 

@@ -4,7 +4,11 @@ from datetime import timedelta
 import os
 import dj_database_url
 
+from config import python314
+
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
+
+python314.apply()
 
 env_path = BASE_DIR / ".env"
 load_dotenv(env_path)
@@ -81,11 +85,15 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.UserRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
-        "anon": "100/hour",
+        # Per network address: everyone on campus Wi-Fi shares one, so this can't be small
+        "anon": "3000/hour",
         "user": "1000/hour",
     },
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
+
+# A name starting with "=" must not run as a formula when a list is opened in Excel
+IMPORT_EXPORT_ESCAPE_FORMULAE_ON_EXPORT = True
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "DITA API",

@@ -21,6 +21,7 @@ class CustomUserAdmin(UserAdmin):
         "fcm_token",
     )
     list_filter = ("membership_expiry", "program", "year_of_study", "is_staff")
+    search_fields = ("username", "email", "admission_number", "phone_number")
 
     fieldsets = UserAdmin.fieldsets + (
         (

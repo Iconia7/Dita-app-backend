@@ -1,9 +1,27 @@
-from django.db.models.signals import post_save
+from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 
 from firebase_admin import messaging
 
-from .models import Achievement, User, UserAchievement
+from .models import Achievement, PointsEntry, User, UserAchievement
+
+
+@receiver(pre_save, sender=User)
+def remember_previous_points(sender, instance, raw=False, update_fields=None, **kwargs):
+    """Note the stored points before a save, so the change can be dated afterwards."""
+    instance._previous_points = None
+    if raw or (update_fields is not None and "points" not in update_fields):
+        return
+    stored = User.objects.filter(pk=instance.pk).values_list("points", flat=True).first() if instance.pk else None
+    instance._previous_points = stored or 0
+
+
+@receiver(post_save, sender=User)
+def record_points_change(sender, instance, **kwargs):
+    """Record how much a save changed the user's points."""
+    previous = getattr(instance, "_previous_points", None)
+    if previous is not None and instance.points != previous:
+        PointsEntry.objects.create(user=instance, amount=instance.points - previous)
 
 
 @receiver(post_save, sender=User)

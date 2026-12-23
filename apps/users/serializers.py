@@ -14,14 +14,15 @@ class MyTokenObtainPairSerializer(TokenObtainPairSerializer):
         """Override the validate method to allow login with either username, email, or admission number."""
         login_input = attrs.get("username")
 
-        # Try to find user by username, email, or admission number
+        # Emails are not unique, so several accounts can match: use the one this password opens.
         if login_input:
-            user = User.objects.filter(
-                Q(username__iexact=login_input) | 
-                Q(email__iexact=login_input) | 
+            matches = User.objects.filter(
+                Q(username__iexact=login_input) |
+                Q(email__iexact=login_input) |
                 Q(admission_number__iexact=login_input)
-            ).first()
-            
+            )
+            user = next((u for u in matches if u.check_password(attrs.get("password", ""))), None)
+
             if user:
                 attrs["username"] = user.username
         
@@ -37,6 +38,9 @@ class MyTokenObtainPairSerializer(TokenObtainPairSerializer):
         data["admission_number"] = self.user.admission_number
         data["points"] = self.user.points
         data["phone_number"] = getattr(self.user, "phone_number", "")
+        data["program"] = self.user.program
+        data["year_of_study"] = self.user.year_of_study
+        data["attendance_percentage"] = self.user.attendance_percentage
         data["is_paid_member"] = self.user.is_active_member
         if self.user.membership_expiry:
             data["membership_expiry"] = self.user.membership_expiry.strftime("%Y-%m-%d")
@@ -45,7 +49,24 @@ class MyTokenObtainPairSerializer(TokenObtainPairSerializer):
         return data
 
 
-class UserSerializer(serializers.ModelSerializer):
+class BlankUniqueFieldsMixin:
+    """Store an empty admission or phone number as null: they are unique, so only one student could leave them blank."""
+
+    def to_internal_value(self, data):
+        if isinstance(data, dict):
+            blank = [
+                name
+                for name in ("admission_number", "phone_number")
+                if isinstance(data.get(name), str) and not data[name].strip()
+            ]
+            if blank:
+                data = data.copy()
+                for name in blank:
+                    data[name] = None
+        return super().to_internal_value(data)
+
+
+class UserSerializer(BlankUniqueFieldsMixin, serializers.ModelSerializer):
     """Serializer for the User model, including additional fields for membership status and QR code data."""
 
     is_paid_member = serializers.SerializerMethodField()
@@ -70,6 +91,16 @@ class UserSerializer(serializers.ModelSerializer):
             "fcm_token",
             "qr_code_data",
         ]
+        # Points are only ever given by the server.
+        read_only_fields = ["points"]
+
+    def update(self, instance, validated_data):
+        """Save only the edited fields, so a payment or game finishing at the same moment is not undone."""
+        for name, value in validated_data.items():
+            setattr(instance, name, value)
+        if validated_data:
+            instance.save(update_fields=list(validated_data))
+        return instance
 
     def get_qr_code_data(self, obj):
         """Generate QR code data based on the user's admission number."""
@@ -80,7 +111,7 @@ class UserSerializer(serializers.ModelSerializer):
         return obj.is_active_member
 
 
-class RegisterSerializer(serializers.ModelSerializer):
+class RegisterSerializer(BlankUniqueFieldsMixin, serializers.ModelSerializer):
     """Serializer for user registration, allowing creation of new users with necessary fields."""
 
     password = serializers.CharField(write_only=True)
@@ -97,8 +128,8 @@ class RegisterSerializer(serializers.ModelSerializer):
             username=validated_data["username"],
             password=validated_data["password"],
             email=validated_data.get("email", ""),
-            admission_number=validated_data.get("admission_number", ""),
-            phone_number=validated_data.get("phone_number", ""),
+            admission_number=validated_data.get("admission_number"),
+            phone_number=validated_data.get("phone_number"),
             program=validated_data.get("program", ""),
             year_of_study=validated_data.get("year_of_study", 1),
         )

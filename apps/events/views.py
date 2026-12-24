@@ -68,9 +68,13 @@ class EventViewSet(viewsets.ModelViewSet):
         )
         email_sent = created and send_email(
             f"You're in: {event.title}",
-            f"Hi {registration.full_name},\n\nYour spot at {event.title} is saved.\n\n{event.when_and_where()}\n\n"
-            "See you there,\nDITA",
             to=registration.email,
+            eyebrow="Your spot is saved",
+            title=event.title,
+            text=f"Hi {registration.full_name}, we're looking forward to seeing you.",
+            rows=event.when_and_where(),
+            note="Check in with the DITA app when you arrive to earn 20 points.",
+            button=("See all events", "https://dita.co.ke/events"),
         )
         return Response(
             {"already_registered": not created, "email_sent": email_sent},

@@ -63,8 +63,12 @@ class ContactView(APIView):
         message = serializer.save()
         send_email(
             f"Website message from {message.name}: {message.get_topic_display()}",
-            f"From: {message.name} <{message.email}>\nPhone: {message.phone or 'not given'}\n\n{message.message}",
             to=SiteSettings.current().contact_email,
             reply_to=message.email,
+            eyebrow="Website message",
+            title=message.get_topic_display(),
+            rows=[("Name", message.name), ("Email", message.email), ("Phone", message.phone or "Not given")],
+            quote=message.message,
+            note=f"Reply to this email to answer {message.name}.",
         )
         return Response({"message": "Message sent"}, status=status.HTTP_201_CREATED)

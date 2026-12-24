@@ -30,7 +30,8 @@ class Event(models.Model):
     def when_and_where(self):
         """The date, time and venue as shown in emails."""
         start = timezone.localtime(self.date)
-        return f"{start:%A} {start.day} {start:%B %Y}, {start:%H:%M}\nVenue: {self.venue}"
+        time = f"{start:%I:%M %p}".lstrip("0")
+        return [("Date", f"{start:%A} {start.day} {start:%B %Y}"), ("Time", time), ("Venue", self.venue)]
 
     def __str__(self):
         return self.title

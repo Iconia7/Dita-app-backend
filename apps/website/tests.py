@@ -70,8 +70,15 @@ class ContactTests(WebsiteTestCase):
         self.assertNotIn("\n", mail.outbox[0].subject)
 
     @override_settings(EMAILS_ENABLED=True)
+    def test_typed_html_is_shown_as_text_in_the_email(self):
+        self.client.post("/api/contact/", {**self.message, "message": "<b>Hi</b>\nthere"}, format="json")
+        html = mail.outbox[0].alternatives[0][0]
+        self.assertIn("&lt;b&gt;Hi&lt;/b&gt;<br>there", html)
+        self.assertIn("<b>Hi</b>\nthere", mail.outbox[0].body)
+
+    @override_settings(EMAILS_ENABLED=True)
     def test_mail_problem_does_not_lose_the_message(self):
-        with mock.patch("apps.website.mail.EmailMessage.send", side_effect=OSError), self.assertLogs(level="ERROR"):
+        with mock.patch("apps.website.mail.EmailMultiAlternatives.send", side_effect=OSError), self.assertLogs(level="ERROR"):
             self.assertEqual(self.client.post("/api/contact/", self.message, format="json").status_code, 201)
         self.assertEqual(ContactMessage.objects.count(), 1)
 
@@ -95,6 +102,8 @@ class EventRegistrationTests(WebsiteTestCase):
         self.assertEqual((again.status_code, again.data["already_registered"]), (200, True))
         self.assertEqual(EventRegistration.objects.get().student_id, "23-1234")
         self.assertEqual(len(mail.outbox), 1)
+        for part in (mail.outbox[0].body, mail.outbox[0].alternatives[0][0]):
+            self.assertIn("ICT Lab", part)
         self.assertEqual(self.client.get("/api/events/").data[0]["category_label"], "Workshop")
 
     def test_someone_going_in_the_app_and_on_the_website_counts_once(self):

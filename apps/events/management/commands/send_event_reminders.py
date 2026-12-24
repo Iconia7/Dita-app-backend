@@ -18,9 +18,12 @@ class Command(BaseCommand):
             event = registration.event
             if send_email(
                 f"Tomorrow: {event.title}",
-                f"Hi {registration.full_name},\n\nA reminder that {event.title} is tomorrow.\n\n"
-                f"{event.when_and_where()}\n\nSee you there,\nDITA",
                 to=registration.email,
+                eyebrow="See you tomorrow",
+                title=event.title,
+                text=f"Hi {registration.full_name}, a reminder that you saved a spot at this event.",
+                rows=event.when_and_where(),
+                note="Check in with the DITA app when you arrive to earn 20 points.",
             ):
                 registration.reminded_at = timezone.now()
                 registration.save(update_fields=["reminded_at"])

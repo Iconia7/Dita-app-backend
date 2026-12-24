@@ -548,7 +548,7 @@ def verify_voter(request):
         return Response({"error": "Admission number is required"}, status=400)
 
     # We check if the user exists in the app database
-    user = User.objects.filter(admission_number__iexact=admission_number).first()
+    user = User.objects.filter(admission_number__iexact=admission_number.strip(), is_active=True).first()
 
     if not user:
         return Response({"is_user": False, "reason": "not_found"})
@@ -556,5 +556,8 @@ def verify_voter(request):
     return Response({
         "is_user": True,
         "username": user.username,
-        "admission_number": user.admission_number
+        "admission_number": user.admission_number,
+        "is_member": user.is_active_member,
+        # The student email on the account, if it is one, so nobody can vote with someone else's number
+        "email": user.email.lower() if user.email.lower().endswith("@daystar.ac.ke") else None,
     })

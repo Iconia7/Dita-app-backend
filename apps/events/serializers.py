@@ -1,16 +1,37 @@
 from rest_framework import serializers
 
-from .models import Announcement, Event, HackFestRegistration
+from .models import Announcement, Event, EventRegistration, HackFestRegistration
 
 
 class EventSerializer(serializers.ModelSerializer):
     """Serializer for the Event model, including a field to indicate if the current user has RSVPed to the event."""
 
     has_rsvped = serializers.SerializerMethodField()
+    category_label = serializers.CharField(source="get_category_display", read_only=True)
+    going_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Event
-        fields = ["id", "title", "description", "date", "venue", "image", "has_rsvped"]
+        fields = [
+            "id",
+            "title",
+            "category",
+            "category_label",
+            "description",
+            "date",
+            "end_date",
+            "venue",
+            "image",
+            "recap_url",
+            "going_count",
+            "has_rsvped",
+        ]
+
+    def get_going_count(self, obj):
+        """People going, from the app and the website. Someone who used both counts once."""
+        in_app = [rsvp.user.admission_number for rsvp in obj.rsvp_set.all()]
+        known = {number for number in in_app if number}
+        return len(in_app) + sum(r.student_id not in known for r in obj.registrations.all())
 
     def get_has_rsvped(self, obj):
         """Check if the current user has RSVPed to the event."""
@@ -18,6 +39,23 @@ class EventSerializer(serializers.ModelSerializer):
         if request and request.user.is_authenticated:
             return obj.rsvp_set.filter(user=request.user).exists()
         return False
+
+
+class EventRegistrationSerializer(serializers.ModelSerializer):
+    """A spot saved on the website."""
+
+    class Meta:
+        model = EventRegistration
+        fields = ["full_name", "email", "student_id", "phone"]
+
+    def validate_email(self, value):
+        return value.lower()
+
+    def validate_student_id(self, value):
+        value = value.strip().upper()
+        if value.isdigit() and len(value) == 6:
+            value = f"{value[:2]}-{value[2:]}"
+        return value
 
 
 class AnnouncementSerializer(serializers.ModelSerializer):

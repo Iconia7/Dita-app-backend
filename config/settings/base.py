@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "apps.community",
     "apps.academics",
     "apps.study_groups",
+    "apps.website",
 ]
 
 MIDDLEWARE = [
@@ -156,6 +157,17 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "users.User"
+
+# Emails are sent only when a mail server is set
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT") or 587)
+EMAIL_HOST_USER = os.environ.get("EMAIL_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_PASS", "")
+EMAIL_USE_SSL = EMAIL_PORT == 465
+EMAIL_USE_TLS = not EMAIL_USE_SSL
+EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = os.environ.get("EMAIL_FROM") or f"DITA <{EMAIL_HOST_USER or 'dita@daystar.ac.ke'}>"
+EMAILS_ENABLED = bool(EMAIL_HOST)
 
 CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOWED_ORIGINS = [

@@ -4,11 +4,11 @@ from io import BytesIO
 from django.contrib import admin
 from django.utils.html import format_html
 from import_export import resources
-from import_export.admin import ImportExportModelAdmin
+from import_export.admin import ExportMixin, ImportExportModelAdmin
 
 import qrcode
 
-from .models import Announcement, Event, HackFestRegistration, RSVP
+from .models import Announcement, Event, EventRegistration, HackFestRegistration, RSVP
 
 admin.site.register(RSVP)
 
@@ -17,7 +17,8 @@ admin.site.register(RSVP)
 class EventAdmin(admin.ModelAdmin):
     """Custom admin interface for the Event model, displaying a QR code preview for attendance tracking."""
 
-    list_display = ("title", "date", "venue", "qr_code_preview")
+    list_display = ("title", "category", "date", "venue", "qr_code_preview")
+    list_filter = ("category", "date")
     readonly_fields = ("qr_code_preview",)
 
     def qr_code_preview(self, obj):
@@ -34,6 +35,23 @@ class EventAdmin(admin.ModelAdmin):
         return format_html(f'<img src="data:image/png;base64,{img_str}" width="150" height="150" />')
 
     qr_code_preview.short_description = "Scan for Attendance"
+
+
+class EventRegistrationResource(resources.ModelResource):
+    class Meta:
+        model = EventRegistration
+        fields = ("event__title", "full_name", "email", "student_id", "phone", "created_at")
+        export_order = fields
+
+
+@admin.register(EventRegistration)
+class EventRegistrationAdmin(ExportMixin, admin.ModelAdmin):
+    """Spots saved on the website."""
+
+    resource_classes = [EventRegistrationResource]
+    list_display = ("full_name", "event", "student_id", "email", "phone", "created_at")
+    list_filter = ("event",)
+    search_fields = ("full_name", "email", "student_id", "phone")
 
 
 @admin.register(Announcement)

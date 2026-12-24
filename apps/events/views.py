@@ -1,5 +1,6 @@
 from django.db import transaction
 from django.db.models import Sum
+from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -9,13 +10,21 @@ from rest_framework.views import APIView
 
 from apps.permissions import IsStaffOrReadOnly
 from apps.users.models import User
+from apps.website.mail import send_email
 
-from .models import Announcement, Event, HackFestRegistration, RSVP
+from .models import Announcement, Event, EventRegistration, HackFestRegistration, RSVP
 from .serializers import (
     AnnouncementSerializer,
+    EventRegistrationSerializer,
     EventSerializer,
     HackFestRegistrationSerializer,
 )
+
+
+class EventRegistrationThrottle(AnonRateThrottle):
+    # A whole class may register over one campus address
+    scope = "event-registration"
+    rate = "300/hour"
 
 
 class EventViewSet(viewsets.ModelViewSet):
@@ -31,8 +40,42 @@ class EventViewSet(viewsets.ModelViewSet):
         if attended_by:
             if not attended_by.isdigit():
                 return Event.objects.none()
-            return Event.objects.filter(checked_in_users__id=attended_by).order_by("-date")
-        return Event.objects.all().order_by("date")
+            return self.with_people(Event.objects.filter(checked_in_users__id=attended_by)).order_by("-date")
+        return self.with_people(Event.objects.all()).order_by("date")
+
+    @staticmethod
+    def with_people(events):
+        """Load who is going together with the events, for the count."""
+        return events.prefetch_related("rsvp_set__user", "registrations")
+
+    @action(
+        detail=True,
+        methods=["post"],
+        permission_classes=[AllowAny],
+        authentication_classes=[],
+        throttle_classes=[EventRegistrationThrottle],
+    )
+    def register(self, request, pk=None):
+        """Save a spot from the website, without an account."""
+        event = self.get_object()
+        if (event.end_date or event.date) < timezone.now():
+            return Response({"error": "This event is already over."}, status=400)
+        serializer = EventRegistrationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        details = dict(serializer.validated_data)
+        registration, created = EventRegistration.objects.get_or_create(
+            event=event, email=details.pop("email"), defaults=details
+        )
+        email_sent = created and send_email(
+            f"You're in: {event.title}",
+            f"Hi {registration.full_name},\n\nYour spot at {event.title} is saved.\n\n{event.when_and_where()}\n\n"
+            "See you there,\nDITA",
+            to=registration.email,
+        )
+        return Response(
+            {"already_registered": not created, "email_sent": email_sent},
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
 
     @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated])
     def check_in(self, request, pk=None):

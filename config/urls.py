@@ -40,6 +40,7 @@ urlpatterns = [
     path("api/", include("apps.community.urls")),
     path("api/", include("apps.academics.urls")),
     path("api/", include("apps.study_groups.urls")),
+    path("api/", include("apps.website.urls")),
 
     # --- Legacy / Flutter App Compatibility Routes ---
     # These ensure existing mobile app versions and templates continue to work

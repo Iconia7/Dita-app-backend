@@ -1,21 +1,58 @@
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 
 class Event(models.Model):
     """Model representing an event organized by the club."""
 
+    CATEGORY_CHOICES = [
+        ("workshop", _("Workshop")),
+        ("seminar", _("Seminar")),
+        ("talk", _("Tech talk")),
+        ("competition", _("Competition")),
+        ("social", _("Social")),
+        ("other", _("Event")),
+    ]
+
     title = models.CharField(max_length=200)
+    category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, default="other")
     description = models.TextField()
     date = models.DateTimeField()
+    end_date = models.DateTimeField(null=True, blank=True, help_text="Optional")
     venue = models.CharField(max_length=100)
     image = models.ImageField(upload_to="events/", null=True, blank=True)
     checked_in_users = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="attended_events", blank=True)
+    recap_url = models.URLField(blank=True, help_text="Photos and slides, for the website once the event is over.")
     created_at = models.DateTimeField(auto_now_add=True)
+
+    def when_and_where(self):
+        """The date, time and venue as shown in emails."""
+        start = timezone.localtime(self.date)
+        return f"{start:%A} {start.day} {start:%B %Y}, {start:%H:%M}\nVenue: {self.venue}"
 
     def __str__(self):
         return self.title
+
+
+class EventRegistration(models.Model):
+    """A spot saved on the website, by someone who may not have the app."""
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="registrations")
+    full_name = models.CharField(max_length=150)
+    email = models.EmailField()
+    student_id = models.CharField(max_length=20)
+    phone = models.CharField(max_length=25)
+    reminded_at = models.DateTimeField(null=True, blank=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+        unique_together = ("event", "email")
+
+    def __str__(self):
+        return f"{self.full_name}: {self.event}"
 
 
 class RSVP(models.Model):

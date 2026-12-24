@@ -3,7 +3,7 @@ from django.contrib import admin
 from import_export import resources
 from import_export.admin import ImportExportModelAdmin
 
-from .models import AppConfig, AppUpdate, Exam, Resource, Task, Semester
+from .models import AppConfig, AppUpdate, Exam, Resource, Task, Semester, TimetableUpload
 
 
 class ExamResource(resources.ModelResource):
@@ -43,6 +43,20 @@ class ResourceAdmin(admin.ModelAdmin):
     list_display = ("title", "resource_type", "link")
     list_filter = ("resource_type",)
     search_fields = ("title", "description")
+
+
+@admin.register(TimetableUpload)
+class TimetableUploadAdmin(admin.ModelAdmin):
+    """Read-only history of who uploaded which timetable file."""
+
+    list_display = ("file_name", "exam_count", "replaced_all", "uploaded_by", "uploaded_at")
+    list_select_related = ("uploaded_by",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(AppUpdate)

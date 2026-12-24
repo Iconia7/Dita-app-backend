@@ -2,64 +2,21 @@
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Study Group Not Found - DITA</title>
-    <link rel="icon" type="image/png" href="/static/favicon.png">
-    <style>
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: linear-gradient(135deg, #003366 0%, #004d99 100%);
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-        }
-
-        .container {
-            background: white;
-            border-radius: 20px;
-            padding: 40px 30px;
-            max-width: 400px;
-            width: 100%;
-            text-align: center;
-        }
-
-        .icon {
-            font-size: 64px;
-            margin-bottom: 20px;
-        }
-
-        h1 {
-            color: #003366;
-            margin-bottom: 12px;
-        }
-
-        p {
-            color: #666;
-            margin-bottom: 24px;
-        }
-
-        .btn {
-            background: #FFD700;
-            color: #003366;
-            padding: 16px 24px;
-            border-radius: 12px;
-            text-decoration: none;
-            font-weight: 600;
-            display: inline-block;
-        }
-    </style>
+    <title>Study group not found | DITA</title>
+    {% include "web/head.html" %}
+    {% include "web/group_style.html" %}
 </head>
 
 <body>
-    <div class="container">
-        <div class="icon">🔍</div>
-        <h1>Study Group Not Found</h1>
-        <p>This study group doesn't exist or may have been deleted.</p>
-        <a href="ditaapp://" class="btn">Open DITA App</a>
-    </div>
+    {% include "web/icons.html" %}
+    <div class="ring" aria-hidden="true"></div>
+    <img class="wordmark" src="/static/wordmark.png" alt="DITA" width="345" height="102">
+    <main class="box">
+        <div class="mark"><svg class="i" aria-hidden="true"><use href="#i-search" /></svg></div>
+        <h1>Study group not found</h1>
+        <p class="text">This group doesn't exist, or it has been deleted. Ask whoever shared the link for a new one.</p>
+        <div class="buttons"><a href="ditaapp://group" class="btn btn-gold">Open the DITA app</a></div>
+    </main>
 </body>
 
 </html>

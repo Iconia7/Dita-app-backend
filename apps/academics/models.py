@@ -1,3 +1,5 @@
+import re
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -16,6 +18,33 @@ class Exam(models.Model):
 
     def __str__(self):
         return f"{self.course_code} - {self.date.strftime('%d %b %H:%M')}"
+
+    @property
+    def spaced_code(self):
+        """The code as people write it: 'ACS401A' becomes 'ACS 401A'."""
+        return re.sub(r"^([A-Za-z]+)(?=\d)", r"\1 ", self.course_code)
+
+    @property
+    def course_name(self):
+        """The title, or '' when it only repeats the code, as in the Excel timetable."""
+        title = (self.title or "").strip()
+        return "" if title.replace(" ", "").upper() == self.course_code.replace(" ", "").upper() else title
+
+
+class TimetableUpload(models.Model):
+    """One timetable file that staff uploaded on the web page."""
+
+    file_name = models.CharField(max_length=255)
+    replaced_all = models.BooleanField(help_text="Excel replaces every exam; Word adds Nursing exams")
+    exam_count = models.PositiveIntegerField()
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-uploaded_at"]
+
+    def __str__(self):
+        return f"{self.file_name} ({self.exam_count} exams)"
 
 
 class Task(models.Model):

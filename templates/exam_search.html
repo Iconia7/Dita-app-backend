@@ -2,1061 +2,312 @@
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#0F172A">
-    <title>DITA Exam Timetable</title>
-    <link rel="icon" type="image/png" href="/static/favicon.png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap"
-        rel="stylesheet">
+    <title>Exam timetable | DITA</title>
+    <meta name="description" content="Date, time and venue for every Daystar University exam. No sign-in needed.">
+    {% include "web/head.html" %}
     <style>
-        :root {
-            --primary: #003366;
-            --navy: #0F172A;
-            --accent: #FFD700;
-            --bg: #F5F7FA;
-            --card: #fff;
-            --text: #1E293B;
-            --sub: #64748B;
-            --line: #E2E8F0;
-            --danger: #B91C1C;
-            --ok: #047857;
-            --serif: 'Source Serif 4', Georgia, serif;
-            --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-            --sab: env(safe-area-inset-bottom, 0px);
-            --sat: env(safe-area-inset-top, 0px);
+        .nav, .hero { background: var(--navy); color: #fff }
+        .nav-in, .hero-in { width: 100%; max-width: 1280px; margin: 0 auto; padding: 0 clamp(18px, 6.25vw, 80px) }
+        .nav { padding-top: var(--sat) }
+        .nav-in { height: 78px; display: flex; align-items: center; gap: 16px }
+        .nav-in .uni { padding-left: 16px; border-left: 1px solid #ffffff2e; font-size: 14px; color: #B9C8DA }
+        .get-app {
+            margin-left: auto; min-height: 42px; padding: 0 16px; border-radius: 14px;
+            background: #ffffff1a; color: #fff; font-size: 14px
         }
+        .get-app .i, .bell .i { color: var(--gold) }
 
-        * {
-            box-sizing: border-box;
-            -webkit-tap-highlight-color: transparent
+        .hero { position: relative; overflow: hidden }
+        .ring {
+            position: absolute; top: -300px; left: min(50% + 350px, 100% - 290px); width: 440px; height: 440px;
+            border: 56px solid var(--gold); border-radius: 50%; pointer-events: none
         }
-
-        body {
-            margin: 0;
-            font-family: var(--sans);
-            background: var(--bg);
-            color: var(--text);
-            line-height: 1.5;
-            -webkit-font-smoothing: antialiased
+        .hero-in {
+            position: relative; display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; align-items: end;
+            padding-top: 34px; padding-bottom: 56px
         }
-
-        button,
-        input {
-            font-family: inherit
-        }
-
-        :focus-visible {
-            outline: 3px solid var(--accent);
-            outline-offset: 2px
-        }
-
-        .i {
-            width: 1.15em;
-            height: 1.15em;
-            flex: none;
-            fill: none;
-            stroke: currentColor;
-            stroke-width: 1.8;
-            stroke-linecap: round;
-            stroke-linejoin: round
-        }
-
-        /* ---------- LAYOUT ---------- */
-        .shell {
-            display: grid;
-            grid-template-columns: minmax(380px, 32%) 1fr;
-            min-height: 100vh
-        }
-
-        /* ---------- SIDE PANEL ---------- */
-        .side {
-            position: sticky;
-            top: 0;
-            height: 100vh;
-            background: var(--navy);
-            color: #fff;
-            padding: 44px clamp(28px, 3.4vw, 52px);
-            display: flex;
-            flex-direction: column;
-            overflow-y: auto;
-            border-right: 4px solid var(--accent)
-        }
-
-        .brand {
-            display: flex;
-            align-items: center;
-            gap: 12px
-        }
-
-        .brand-mark {
-            width: 42px;
-            height: 42px;
-            border-radius: 8px;
-            background: var(--accent);
-            color: var(--navy);
-            display: grid;
-            place-items: center;
-            font-size: 24px
-        }
-
-        .brand-name {
-            font-weight: 700;
-            font-size: 16px;
-            line-height: 1.2
-        }
-
-        .brand-name span {
-            display: block;
-            font-weight: 400;
-            font-size: 13px;
-            color: #94A3B8
-        }
-
-        .hero {
-            margin: auto 0;
-            padding: 28px 0
-        }
-
-        .hero h1 {
-            font-family: var(--serif);
-            font-weight: 700;
-            font-size: clamp(32px, 3.2vw, 44px);
-            line-height: 1.12;
-            letter-spacing: -.5px;
-            margin: 0 0 12px
-        }
-
-        .hero p {
-            margin: 0 0 28px;
-            color: #CBD5E1;
-            font-size: 15px;
-            max-width: 36ch
-        }
-
-        .label {
-            display: block;
-            font-size: 13px;
-            font-weight: 600;
-            color: #E2E8F0;
-            margin-bottom: 8px
-        }
-
-        .field {
-            position: relative
-        }
-
-        .field .i {
-            position: absolute;
-            left: 14px;
-            top: 50%;
-            transform: translateY(-50%);
-            color: var(--sub);
-            font-size: 20px;
-            pointer-events: none
-        }
-
+        .eyebrow { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--gold) }
+        .hero h1 { margin: 8px 0 18px; font-size: clamp(38px, 4.1vw, 52px); line-height: 1.02 }
+        .hero .lead { font-size: 16px; color: #C3D0E0 }
+        .narrow { display: none }
+        .label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: #C9D6E5 }
+        .search { display: flex; gap: 8px }
+        .search .field { position: relative; flex: 1; min-width: 0 }
+        .field .i { position: absolute; left: 17px; top: 50%; transform: translateY(-50%); color: var(--sub); pointer-events: none }
         .field input {
-            width: 100%;
-            height: 52px;
-            padding: 0 14px 0 44px;
-            border-radius: 8px;
-            border: 1px solid transparent;
-            background: #fff;
-            color: var(--text);
-            font-size: 16px;
-            font-weight: 500;
-            outline: none
+            width: 100%; height: 56px; padding: 0 16px 0 48px; border: 0; border-radius: 16px;
+            background: #fff; color: var(--text); font-size: 16px; text-overflow: ellipsis
         }
+        .field input::placeholder { color: var(--faint) }
+        .search .btn { min-height: 56px; padding: 0 26px }
+        .hint { margin-top: 8px; font-size: 13px; color: #A9BBD0 }
+        .hint button { padding: 0; background: none; color: #fff; font-weight: 700; text-decoration: underline; text-underline-offset: 2px }
 
-        .field input::placeholder {
-            color: #94A3B8;
-            font-weight: 400
-        }
+        .main { flex: 1; width: 100%; max-width: 1096px; margin: 0 auto; padding: 32px 20px 0 }
+        .head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px }
+        .head h2 { font-size: 26px }
+        .count { padding: 2px 11px; border-radius: 13px; background: var(--track); font-size: 13px; font-weight: 700 }
+        .next { font-size: 14px; color: var(--sub) }
+        .next strong { color: var(--text) }
+        #btn-cal-all { margin-left: auto; min-height: 44px; padding: 0 18px; border-radius: 14px; font-size: 14px; white-space: nowrap }
+        #btn-cal-all .ok, #btn-cal-all.done .todo { display: none }
+        #btn-cal-all.done .ok { display: inline }
 
-        .field input:focus {
-            border-color: var(--accent);
-            box-shadow: 0 0 0 3px rgba(255, 215, 0, .35)
-        }
-
-        .hint {
-            font-size: 12px;
-            color: #94A3B8;
-            margin: 8px 0 16px
-        }
-
-        .btn {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-            width: 100%;
-            height: 50px;
-            border-radius: 8px;
-            border: 1px solid transparent;
-            font-size: 15px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: background .15s, border-color .15s
-        }
-
-        .btn-gold {
-            background: var(--accent);
-            color: var(--navy)
-        }
-
-        .btn-gold:hover {
-            background: #FFE033
-        }
-
-        .btn-ghost {
-            background: transparent;
-            color: #fff;
-            border-color: #475569
-        }
-
-        .btn-ghost:hover {
-            border-color: #fff;
-            background: rgba(255, 255, 255, .06)
-        }
-
-        .or {
-            margin: 16px 0;
-            text-align: center;
-            font-size: 12px;
-            color: #64748B
-        }
-
-        .side-foot {
-            font-size: 12px;
-            color: #64748B
-        }
-
-        /* ---------- MAIN ---------- */
-        .main {
-            padding: 48px clamp(24px, 5vw, 72px) 40px;
-            display: flex;
-            flex-direction: column;
-            min-width: 0
-        }
-
-        .results {
-            width: 100%;
-            max-width: 780px;
-            margin: 0 auto;
-            flex: 1
-        }
-
-        .results-head {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 10px 16px;
-            padding-bottom: 14px;
-            margin-bottom: 20px;
-            border-bottom: 1px solid var(--line)
-        }
-
-        .results-title {
-            display: flex;
-            align-items: baseline;
-            gap: 12px
-        }
-
-        .results-head h2 {
-            font-family: var(--serif);
-            font-weight: 700;
-            font-size: 28px;
-            letter-spacing: -.3px;
-            margin: 0;
-            color: var(--navy)
-        }
-
-        .count {
-            font-size: 14px;
-            color: var(--sub);
-            font-weight: 500
-        }
-
-        .btn-cal-all {
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            padding: 8px 14px;
-            border-radius: 8px;
-            border: 1px solid #CBD5E1;
-            background: var(--card);
-            color: var(--primary);
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: background .15s, border-color .15s
-        }
-
-        .btn-cal-all:hover {
-            background: #F1F5F9;
-            border-color: var(--primary)
-        }
-
-        /* ---------- EXAM ROW ---------- */
-        .exam {
-            display: grid;
-            grid-template-columns: 88px 1fr;
-            background: var(--card);
-            border: 1px solid var(--line);
-            border-radius: 10px;
-            margin-bottom: 12px;
-            overflow: hidden;
-            transition: border-color .15s, box-shadow .15s
-        }
-
-        .exam:hover {
-            border-color: #CBD5E1;
-            box-shadow: 0 2px 10px rgba(15, 23, 42, .06)
-        }
-
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px }
+        .exam { display: flex; gap: 14px; padding: 14px; border-radius: 22px; background: var(--card) }
         .date {
-            background: #F8FAFC;
-            border-right: 1px solid var(--line);
-            padding: 16px 8px;
-            text-align: center;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            border-top: 3px solid var(--primary);
-            margin-top: -1px
+            flex: none; width: 58px; height: 71px; display: flex; flex-direction: column; align-items: center;
+            justify-content: center; border-radius: 16px; background: var(--tint); color: var(--ink);
+            font-size: 11px; font-weight: 600; line-height: 1.2
         }
-
-        .date .wd {
-            font-size: 12px;
-            font-weight: 600;
-            color: var(--sub)
-        }
-
-        .date .dd {
-            font-family: var(--serif);
-            font-weight: 700;
-            font-size: 34px;
-            line-height: 1.05;
-            color: var(--navy)
-        }
-
-        .date .mm {
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--primary)
-        }
-
-        .info {
-            padding: 16px 20px;
-            min-width: 0
-        }
-
-        .info-top {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 6px 12px
-        }
-
-        .code {
-            font-size: 13px;
-            font-weight: 700;
-            color: var(--primary);
-            letter-spacing: .3px
-        }
-
+        .date b { font: 800 25px/1.05 var(--display) }
+        .exam { --tint: #E0ECFA; --ink: #1B4D8C }
+        .exam:nth-child(4n+2) { --tint: #DEF2E6; --ink: #1C6943 }
+        .exam:nth-child(4n+3) { --tint: #EBE6FA; --ink: #5B2E9E }
+        .exam:nth-child(4n) { --tint: #FDE6DE; --ink: #A03A20 }
+        .info { min-width: 0 }
+        .code { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--ink) }
+        .exam h3 { font: 700 16px/1.25 var(--sans); letter-spacing: 0; overflow-wrap: anywhere }
+        .meta { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 4px; font-size: 13px; color: var(--sub) }
+        .meta span { display: inline-flex; align-items: center; gap: 5px }
         .gcal-link {
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            padding: 3px 9px;
-            border-radius: 6px;
-            border: 1px solid var(--line);
-            background: #F8FAFC;
-            color: var(--primary);
-            font-size: 12px;
-            font-weight: 600;
-            text-decoration: none;
-            white-space: nowrap;
-            transition: background .15s, border-color .15s
+            display: inline-flex; align-items: center; gap: 7px; margin-top: 2px; padding: 5px 0;
+            font-size: 13px; font-weight: 700; color: var(--navy); text-decoration: none
         }
+        .gcal-link:hover { text-decoration: underline }
 
-        .gcal-link:hover {
-            background: #E8EEF5;
-            border-color: #CBD5E1
-        }
+        .empty { max-width: 330px; margin: 0 auto; padding: 6px 0 12px; text-align: center; color: var(--sub) }
+        .sheet-art { display: block; width: 120px; height: 100px; margin: 0 auto 26px }
+        .empty h2 { margin-bottom: 10px; font-size: 21px; color: var(--text) }
+        .empty p { overflow-wrap: anywhere }
+        .empty .btn { margin: 20px 0 18px }
+        .empty .tip { font-size: 13px }
+        .empty strong { color: var(--text) }
 
-        .info h3 {
-            font-size: 17px;
-            font-weight: 600;
-            line-height: 1.35;
-            margin: 2px 0 10px;
-            color: var(--navy);
-            overflow-wrap: anywhere
-        }
+        .promo { display: flex; align-items: center; gap: 18px; margin-top: 32px; padding: 22px 24px; border-radius: 24px; background: var(--card) }
+        .bell { flex: none; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 16px; background: var(--navy); font-size: 19px }
+        .promo h2 { font-size: 19px }
+        .promo p { font-size: 14px; color: var(--sub) }
+        .promo .btn { margin-left: auto; flex: none }
 
-        .meta {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px 22px;
-            font-size: 14px;
-            color: var(--text)
-        }
+        .tabbar { display: none }
 
-        .meta span {
-            display: inline-flex;
-            align-items: center;
-            gap: 7px
-        }
-
-        .meta .i {
-            color: var(--sub)
-        }
-
-        .meta .time {
-            font-weight: 600
-        }
-
-        /* ---------- EMPTY ---------- */
-        .empty {
-            text-align: center;
-            padding: 64px 24px;
-            color: var(--sub)
-        }
-
-        .empty .ring {
-            width: 64px;
-            height: 64px;
-            border-radius: 50%;
-            background: #E8EEF5;
-            color: var(--primary);
-            display: grid;
-            place-items: center;
-            font-size: 28px;
-            margin: 0 auto 18px
-        }
-
-        .empty h3 {
-            font-family: var(--serif);
-            font-size: 22px;
-            color: var(--navy);
-            margin: 0 0 6px
-        }
-
-        .empty p {
-            margin: 0 auto 4px;
-            max-width: 40ch;
-            font-size: 15px
-        }
-
-        .empty strong {
-            color: var(--primary)
-        }
-
-        .footer {
-            text-align: center;
-            font-size: 13px;
-            color: var(--sub);
-            padding: 36px 0 4px
-        }
-
-        .footer p {
-            margin: 3px 0
-        }
-
-        .footer a {
-            color: var(--primary);
-            font-weight: 600;
-            text-decoration: underline;
-            text-underline-offset: 3px
-        }
-
-        .tabbar {
-            display: none
-        }
-
-        /* ---------- SYNC DIALOG ---------- */
         .overlay {
-            position: fixed;
-            inset: 0;
-            z-index: 1000;
-            background: rgba(15, 23, 42, .6);
-            display: none;
-            align-items: center;
-            justify-content: center;
-            padding: 20px
+            position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center;
+            padding: 20px; background: #0E17268C; overflow-y: auto
         }
-
-        .sheet {
-            background: #fff;
-            width: 100%;
-            max-width: 420px;
-            border-radius: 12px;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, .3);
-            animation: pop .2s ease-out
-        }
-
-        @keyframes pop {
-            from {
-                transform: translateY(10px);
-                opacity: 0
-            }
-
-            to {
-                transform: none;
-                opacity: 1
-            }
-        }
-
-        @keyframes rise {
-            from {
-                transform: translateY(100%)
-            }
-
-            to {
-                transform: none
-            }
-        }
-
-        .sheet-top {
-            display: flex;
-            align-items: flex-start;
-            justify-content: space-between;
-            gap: 12px;
-            padding: 24px 24px 0
-        }
-
-        .sheet-top h2 {
-            font-family: var(--serif);
-            font-size: 22px;
-            color: var(--navy);
-            margin: 0
-        }
-
-        .sheet-top p {
-            margin: 4px 0 0;
-            font-size: 14px;
-            color: var(--sub)
-        }
-
-        .x {
-            border: 0;
-            background: transparent;
-            color: var(--sub);
-            width: 36px;
-            height: 36px;
-            border-radius: 8px;
-            display: grid;
-            place-items: center;
-            cursor: pointer;
-            font-size: 22px;
-            margin: -6px -8px 0 0
-        }
-
-        .x:hover {
-            background: #F1F5F9
-        }
-
-        .sheet-body {
-            padding: 20px 24px 24px
-        }
-
-        .mfield {
-            margin-bottom: 16px
-        }
-
-        .mfield label {
-            display: block;
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--text);
-            margin-bottom: 6px
-        }
-
-        .mfield input {
-            width: 100%;
-            height: 48px;
-            padding: 0 14px;
-            border-radius: 8px;
-            border: 1px solid #CBD5E1;
-            background: #fff;
-            font-size: 16px;
-            outline: none
-        }
-
-        .mfield input:focus {
-            border-color: var(--primary);
-            box-shadow: 0 0 0 3px rgba(0, 51, 102, .15)
-        }
-
-        .actions {
-            display: flex;
-            gap: 10px;
-            margin-top: 22px
-        }
-
-        .actions .btn {
-            height: 48px
-        }
-
-        .btn-cancel {
-            background: #fff;
-            color: var(--text);
-            border-color: #CBD5E1;
-            flex: 1
-        }
-
-        .btn-cancel:hover {
-            background: #F8FAFC
-        }
-
-        .btn-confirm {
-            background: var(--primary);
-            color: #fff;
-            flex: 1.5
-        }
-
-        .btn-confirm:hover {
-            background: #002850
-        }
-
-        .btn:disabled {
-            opacity: .5;
-            cursor: not-allowed
-        }
-
-        .privacy {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            font-size: 12px;
-            color: var(--sub);
-            margin: 16px 0 0
-        }
-
+        .sheet { width: 100%; max-width: 430px; padding: 24px 24px 26px; border-radius: 26px; background: #fff; animation: rise .22s ease-out }
+        @keyframes rise { from { transform: translateY(24px); opacity: 0 } }
+        .sheet-top { display: flex; align-items: center; justify-content: space-between }
+        .sheet h2 { font-size: 22px }
+        .x { width: 44px; height: 44px; margin-right: -10px; display: grid; place-items: center; background: none; font-size: 18px }
+        .sheet .lead { margin: 6px 0 16px; font-size: 14px; color: var(--sub) }
+        .sheet label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600 }
+        .sheet .field { position: relative; margin-bottom: 16px }
+        .sheet .field input { height: 50px; background: var(--bg) }
+        .safe { display: flex; gap: 9px; margin-bottom: 14px; font-size: 13px; color: var(--sub) }
+        .safe .i { margin-top: 2px; color: #1C6943 }
+        .actions { display: grid; grid-template-columns: 1fr 2fr; gap: 10px }
+        .actions .btn { min-height: 52px; padding: 0 12px }
+        .takes { margin-top: 12px; text-align: center; font-size: 12px; color: var(--sub) }
+        #sync-status { display: none; margin-top: 14px; padding: 12px 14px; border-radius: 14px; font-size: 14px; font-weight: 500 }
+        #sync-status.error { background: #FDE6DE; color: #8A2F18 }
+        #sync-status.success { background: #DEF2E6; color: #155235 }
+        #sync-loading-content { display: none; padding: 24px 0; text-align: center }
         .spinner {
-            width: 40px;
-            height: 40px;
-            border: 3px solid #DCE5EF;
-            border-top-color: var(--primary);
-            border-radius: 50%;
-            animation: spin .9s linear infinite;
-            margin: 0 auto 14px
+            width: 40px; height: 40px; margin: 0 auto 16px; border: 4px solid var(--track);
+            border-top-color: var(--navy); border-radius: 50%; animation: spin .9s linear infinite
         }
+        @keyframes spin { to { transform: rotate(360deg) } }
 
-        @keyframes spin {
-            to {
-                transform: rotate(360deg)
-            }
-        }
-
-        #sync-status {
-            display: none;
-            font-size: 14px;
-            margin-top: 16px;
-            padding: 10px 12px;
-            border-radius: 8px;
-            text-align: left
-        }
-
-        #sync-status.error {
-            display: block;
-            color: var(--danger);
-            background: #FEF2F2;
-            border: 1px solid #FECACA
-        }
-
-        #sync-status.success {
-            display: block;
-            color: var(--ok);
-            background: #ECFDF5;
-            border: 1px solid #A7F3D0
-        }
-
-        /* ---------- MOBILE ---------- */
-        @media (max-width:900px) {
-            .shell {
-                display: block
-            }
-
-            .side {
-                position: relative;
-                height: auto;
-                padding: calc(18px + var(--sat)) 20px 28px;
-                border-right: 0;
-                border-bottom: 4px solid var(--accent)
-            }
-
-            .hero {
-                margin: 0;
-                padding: 22px 0 0
-            }
-
-            .hero h1 {
-                font-size: 30px
-            }
-
-            .hero p {
-                font-size: 14px;
-                margin-bottom: 20px
-            }
-
-            .side .or,
-            .side .btn-ghost,
-            .side-foot {
-                display: none
-            }
-
-            .hint {
-                margin-bottom: 14px
-            }
-
-            .main {
-                padding: 22px 16px calc(96px + var(--sab))
-            }
-
-            .results-head h2 {
-                font-size: 22px
-            }
-
-            .btn-cal-all {
-                padding: 7px 11px;
-                font-size: 12px
-            }
-
-            .exam {
-                grid-template-columns: 72px 1fr
-            }
-
-            .date .dd {
-                font-size: 28px
-            }
-
-            .info {
-                padding: 14px 14px 14px 16px
-            }
-
-            .info h3 {
-                font-size: 16px
-            }
-
-            .meta {
-                flex-direction: column;
-                gap: 4px
-            }
+        @media (max-width: 800px) {
+            .wide { display: none }
+            .narrow { display: inline }
+            .nav { position: relative; z-index: 1; background: none }
+            .nav-in { height: 50px; gap: 10px }
+            .nav-in .wordmark { width: 58px }
+            .nav-in .uni { padding: 0; border: 0; font-size: 13px }
+            .get-app { display: none }
+            .hero { margin-top: calc(-50px - var(--sat)); padding-top: calc(50px + var(--sat)) }
+            .ring { top: -90px; left: auto; right: -70px; width: 210px; height: 210px; border-width: 30px }
+            .hero-in { display: block; padding-top: 6px; padding-bottom: 22px }
+            .eyebrow { display: none }
+            .hero h1 { margin: 0 0 4px; font-size: 30px; line-height: 1.2 }
+            .hero .lead { margin-bottom: 14px; font-size: 14px }
+            .field input, .search .btn { height: 52px; min-height: 52px }
+            .search .btn { padding: 0 18px }
+            .main { padding: 16px 16px 0 }
+            .head { margin-bottom: 10px }
+            .head h2 { font-size: 19px }
+            .count, .next { display: none }
+            #btn-cal-all { min-height: 40px; padding: 0 14px; border-radius: 12px; background: var(--card); color: var(--navy); font-size: 13px }
+            .grid { grid-template-columns: 1fr; gap: 10px }
+            .empty { padding-top: 22px }
+            .promo { flex-wrap: wrap; gap: 14px; margin-top: 24px; padding: 18px }
+            .empty-promo { display: none }
+            .promo div { flex: 1; min-width: 0 }
+            .promo .btn { width: 100% }
+            .foot { padding-bottom: calc(100px + var(--sab)) }
 
             .tabbar {
-                display: grid;
-                grid-template-columns: repeat(3, 1fr);
-                position: fixed;
-                left: 0;
-                right: 0;
-                bottom: 0;
-                z-index: 500;
-                background: #fff;
-                border-top: 1px solid var(--line);
-                padding: 0 8px var(--sab)
+                position: fixed; left: 14px; right: 14px; bottom: calc(14px + var(--sab)); z-index: 5; display: flex; gap: 6px;
+                padding: 8px; border-radius: 22px; background: var(--card); box-shadow: 0 8px 28px #0E17261f
             }
-
             .tab {
-                position: relative;
-                border: 0;
-                background: transparent;
-                color: var(--sub);
-                font-size: 12px;
-                font-weight: 600;
-                padding: 10px 4px 9px;
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                gap: 3px;
-                cursor: pointer
+                flex: 1; height: 46px; display: flex; align-items: center; justify-content: center; gap: 9px;
+                border-radius: 16px; background: none; color: var(--faint); font-size: 14px; font-weight: 600
             }
+            .tab .i { font-size: 17px }
+            .tab span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+            .tab.on { background: var(--navy); color: #fff }
+            .tab.on .i { color: var(--gold) }
+            .tab.on span { position: static; width: auto; height: auto; clip-path: none }
 
-            .tab .i {
-                font-size: 22px
-            }
-
-            .tab.on {
-                color: var(--primary)
-            }
-
-            .tab.on::before {
-                content: "";
-                position: absolute;
-                top: 0;
-                left: 28%;
-                right: 28%;
-                height: 3px;
-                background: var(--accent);
-                border-radius: 0 0 3px 3px
-            }
-
-            .overlay {
-                align-items: flex-end;
-                padding: 0
-            }
-
-            .sheet {
-                max-width: none;
-                border-radius: 16px 16px 0 0;
-                padding-bottom: var(--sab);
-                animation: rise .28s ease-out
-            }
-
-            .sheet::before {
-                content: "";
-                display: block;
-                width: 40px;
-                height: 4px;
-                border-radius: 4px;
-                background: #CBD5E1;
-                margin: 10px auto 0
-            }
-
-            .sheet-top {
-                padding-top: 12px
-            }
-        }
-
-        @media (prefers-reduced-motion:reduce) {
-            * {
-                animation: none !important;
-                transition: none !important
-            }
+            .overlay { align-items: flex-end; padding: 60px 0 0 }
+            .sheet { max-width: none; margin-top: auto; padding: 10px 20px calc(24px + var(--sab)); border-radius: 26px 26px 0 0 }
+            .sheet::before { content: ''; display: block; width: 40px; height: 4px; margin: 0 auto 14px; border-radius: 2px; background: #CFD7E2 }
         }
     </style>
 </head>
 
 <body>
+    {% include "web/icons.html" %}
 
-    <!-- Icon sprite -->
-    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-        <symbol id="i-cap" viewBox="0 0 24 24">
-            <path d="M22 10 12 5 2 10l10 5 10-5Z" />
-            <path d="M6 12v5c3 2.5 9 2.5 12 0v-5" />
-            <path d="M22 10v6" />
-        </symbol>
-        <symbol id="i-search" viewBox="0 0 24 24">
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" />
-        </symbol>
-        <symbol id="i-cal" viewBox="0 0 24 24">
-            <rect x="3" y="5" width="18" height="16" rx="2" />
-            <path d="M3 10h18M8 3v4M16 3v4" />
-        </symbol>
-        <symbol id="i-cal-add" viewBox="0 0 24 24">
-            <path d="M21 12V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7" />
-            <path d="M3 10h18M8 3v4M16 3v4M16 19h6M19 16v6" />
-        </symbol>
-        <symbol id="i-sync" viewBox="0 0 24 24">
-            <path d="M20 11a8 8 0 0 0-14.5-4M4 4v4h4" />
-            <path d="M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4" />
-        </symbol>
-        <symbol id="i-clock" viewBox="0 0 24 24">
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 7v5l3 2" />
-        </symbol>
-        <symbol id="i-pin" viewBox="0 0 24 24">
-            <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z" />
-            <circle cx="12" cy="10" r="3" />
-        </symbol>
-        <symbol id="i-lock" viewBox="0 0 24 24">
-            <rect x="4" y="11" width="16" height="10" rx="2" />
-            <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-        </symbol>
-        <symbol id="i-x" viewBox="0 0 24 24">
-            <path d="M18 6 6 18M6 6l12 12" />
-        </symbol>
-        <symbol id="i-none" viewBox="0 0 24 24">
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5M8.5 8.5l5 5M13.5 8.5l-5 5" />
-        </symbol>
-    </svg>
+    <header class="nav">
+        <div class="nav-in">
+            <img class="wordmark" src="/static/wordmark.png" alt="DITA" width="345" height="102">
+            <span class="uni">Daystar University</span>
+            <a class="btn get-app" href="https://play.google.com/store/apps/details?id=com.dita.mobile" target="_blank"
+                rel="noopener"><svg class="i" aria-hidden="true"><use href="#i-android" /></svg>Get the Android app</a>
+        </div>
+    </header>
 
-    <div class="shell">
-
-        <!-- ===== SIDE: brand, search, sync ===== -->
-        <aside class="side">
-            <div class="brand">
-                <div class="brand-mark"><svg class="i" aria-hidden="true">
-                        <use href="#i-cap" />
-                    </svg></div>
-                <div class="brand-name">DITA Exams<span>Daystar University</span></div>
+    <section class="hero">
+        <div class="ring" aria-hidden="true"></div>
+        <div class="hero-in">
+            <div>
+                {% if period %}<p class="eyebrow">{{ period }} exams</p>{% endif %}
+                <h1><span class="wide">Find your exam timetable.</span><span class="narrow">Exam timetable</span></h1>
+                <p class="lead"><span class="wide">Date, time and venue for every unit. No sign-in needed.</span><span
+                        class="narrow">{% if period %}{{ period }} · no{% else %}No{% endif %} sign-in needed</span></p>
             </div>
-
-            <div class="hero">
-                <h1>Exam timetable</h1>
-                <p>Find the date, time and venue for each of your units.</p>
-
-                <form id="search-form" method="GET">
-                    <label class="label" for="search-input">Unit codes</label>
+            <form id="search-form" method="GET">
+                <label class="label" for="search-input">Unit codes</label>
+                <div class="search">
                     <div class="field">
-                        <svg class="i" aria-hidden="true">
-                            <use href="#i-search" />
-                        </svg>
+                        <svg class="i" aria-hidden="true"><use href="#i-search" /></svg>
                         <input type="text" name="codes" id="search-input" placeholder="e.g. ACS401, INS411"
                             value="{{ request.GET.codes|default:'' }}" autocomplete="off" autocapitalize="characters"
-                            enterkeyhint="search"{% if not request.GET.codes %} autofocus{% endif %}>
+                            spellcheck="false" enterkeyhint="search"{% if not request.GET.codes %} autofocus{% endif %}>
                     </div>
-                    <div class="hint">Separate multiple codes with commas.</div>
-                    <button type="submit" class="btn btn-gold">Search timetable</button>
-                </form>
-
-                <div class="or">or</div>
-                <button type="button" class="btn btn-ghost" onclick="openSyncModal()">
-                    <svg class="i" aria-hidden="true">
-                        <use href="#i-sync" />
-                    </svg> Sync from student portal
-                </button>
-            </div>
-
-            <div class="side-foot">Powered by DITA App</div>
-        </aside>
-
-        <!-- ===== MAIN: results ===== -->
-        <main class="main" id="results">
-            <div class="results">
-                {% if exams %}
-                <div class="results-head">
-                    <div class="results-title">
-                        <h2>Your exams</h2>
-                        <span class="count">{{ exams|length }} total</span>
-                    </div>
-                    <button type="button" class="btn-cal-all" id="btn-cal-all" onclick="downloadAllIcs()">
-                        <svg class="i" aria-hidden="true">
-                            <use href="#i-cal-add" />
-                        </svg><span>Download all (.ics)</span>
-                    </button>
+                    <button type="submit" class="btn btn-gold">Search</button>
                 </div>
-                {% for exam in exams %}
-                <article class="exam" data-code="{{ exam.course_code }}" data-title="{{ exam.title|default:'' }}"
-                    data-start="{{ exam.date|date:'c' }}"
-                    data-end-time="{% if exam.end_time %}{{ exam.end_time|time:'H:i' }}{% endif %}"
-                    data-duration="{{ exam.duration_hours|default:'2' }}" data-venue="{{ exam.venue|default:'' }}">
-                    <div class="date">
-                        <div class="wd">{{ exam.date|date:"D" }}</div>
-                        <div class="dd">{{ exam.date|date:"d" }}</div>
-                        <div class="mm">{{ exam.date|date:"M" }}</div>
+                <p class="hint">Separate codes with commas · or <button type="button" onclick="openSyncModal()">sync from
+                        the student portal</button></p>
+            </form>
+        </div>
+    </section>
+
+    <main class="main" id="results">
+        {% if exams %}
+        <div class="head">
+            <h2>Your exams<span class="narrow"> · {{ exams|length }}</span></h2>
+            <span class="count">{{ exams|length }}</span>
+            {% if next_paper %}<span class="next">{{ next_paper.label }} <strong>{{ next_paper.when }}</strong></span>{% endif %}
+            <button type="button" class="btn btn-navy" id="btn-cal-all" onclick="downloadAllIcs()">
+                <svg class="i" aria-hidden="true"><use href="#i-down" /></svg>
+                <span class="todo"><span class="wide">Download all</span><span class="narrow">All</span> (.ics)</span>
+                <span class="ok" role="status">Downloaded</span>
+            </button>
+        </div>
+        <div class="grid">
+            {% for exam in exams %}
+            <article class="exam" data-code="{{ exam.course_code }}" data-title="{{ exam.title|default:'' }}"
+                data-start="{{ exam.date|date:'c' }}"
+                data-end-time="{% if exam.end_time %}{{ exam.end_time|time:'H:i' }}{% endif %}"
+                data-duration="{{ exam.duration_hours|default:'2' }}" data-venue="{{ exam.venue|default:'' }}">
+                <div class="date"><span>{{ exam.date|date:"D" }}</span><b>{{ exam.date|date:"d" }}</b><span>{{ exam.date|date:"M" }}</span></div>
+                <div class="info">
+                    {% if exam.course_name %}<div class="code">{{ exam.spaced_code }}</div>{% endif %}
+                    <h3>{{ exam.course_name|default:exam.spaced_code }}</h3>
+                    <div class="meta">
+                        <span><svg class="i" aria-hidden="true"><use href="#i-clock" /></svg>{{ exam.date|time:"H:i" }}{% if exam.end_time %} – {{ exam.end_time|time:"H:i" }}{% endif %}</span>
+                        {% if exam.venue %}<span><svg class="i" aria-hidden="true"><use href="#i-pin" /></svg>{{ exam.venue }}</span>{% endif %}
                     </div>
-                    <div class="info">
-                        <div class="info-top">
-                            <div class="code">{{ exam.course_code }}</div>
-                            <a class="gcal-link" href="#" target="_blank" rel="noopener"
-                                aria-label="Add {{ exam.course_code }} to Google Calendar">
-                                <svg class="i" aria-hidden="true">
-                                    <use href="#i-cal-add" />
-                                </svg>Google Calendar
-                            </a>
-                        </div>
-                        <h3>{{ exam.title }}</h3>
-                        <div class="meta">
-                            <span class="time"><svg class="i" aria-hidden="true">
-                                    <use href="#i-clock" />
-                                </svg>{{ exam.date|time:"H:i" }}{% if exam.end_time %} – {{ exam.end_time|time:"H:i" }}{% endif %}</span>
-                            <span><svg class="i" aria-hidden="true">
-                                    <use href="#i-pin" />
-                                </svg>{{ exam.venue }}</span>
-                        </div>
-                    </div>
-                </article>
-                {% endfor %}
-
-                {% elif request.GET.codes %}
-                <div class="empty">
-                    <div class="ring"><svg class="i" aria-hidden="true">
-                            <use href="#i-none" />
-                        </svg></div>
-                    <h3>No exams found</h3>
-                    <p>Nothing matched "<strong>{{ request.GET.codes }}</strong>".</p>
-                    <p>Check the spelling, or separate codes with commas (ACS401, BIL112).</p>
+                    <a class="gcal-link" href="#" target="_blank" rel="noopener"
+                        aria-label="Add {{ exam.course_code }} to Google Calendar"><svg class="i" aria-hidden="true"><use href="#i-cal-add" /></svg>Add to Google Calendar</a>
                 </div>
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty">
+            <svg class="sheet-art" viewBox="0 0 120 100" aria-hidden="true">
+                <rect width="120" height="100" rx="18" fill="#fff" />
+                <rect x="15" y="18" width="56" height="8" rx="4" fill="#003366" />
+                <g fill="#E2E7EE"><rect x="15" y="38" width="26" height="16" rx="5" /><rect x="47" y="38" width="26" height="16" rx="5" /><rect x="79" y="38" width="26" height="16" rx="5" /><rect x="15" y="62" width="26" height="16" rx="5" /><rect x="79" y="62" width="26" height="16" rx="5" /></g>
+                <rect x="47" y="62" width="26" height="16" rx="5" fill="#F4C23B" />
+            </svg>
+            {% if request.GET.codes %}
+            <h2>No exams found</h2>
+            <p>Nothing matched <strong>{{ request.GET.codes }}</strong>. Check the spelling, or sync from the student portal.</p>
+            {% else %}
+            <h2>No timetable yet</h2>
+            <p>Type your unit codes above, or sync from the student portal to load them automatically.</p>
+            {% endif %}
+            <button type="button" class="btn btn-line" onclick="openSyncModal()"><svg class="i" aria-hidden="true"><use href="#i-sync" /></svg>Sync from student portal</button>
+            <p class="tip">Tip: codes look like <strong>ACS401</strong> or <strong>BIL112</strong></p>
+        </div>
+        {% endif %}
 
-                {% else %}
-                <div class="empty">
-                    <div class="ring"><svg class="i" aria-hidden="true">
-                            <use href="#i-cal" />
-                        </svg></div>
-                    <h3>No timetable yet</h3>
-                    <p>Enter your unit codes, or sync from the student portal to load them automatically.</p>
-                </div>
-                {% endif %}
+        <section class="promo{% if not exams %} empty-promo{% endif %}">
+            <span class="bell"><svg class="i" aria-hidden="true"><use href="#i-bell" /></svg></span>
+            <div>
+                <h2>Get reminders before every paper</h2>
+                <p>The DITA app syncs your exams, adds countdowns and puts your next paper on your home screen.</p>
             </div>
+            <a class="btn btn-gold" href="https://play.google.com/store/apps/details?id=com.dita.mobile" target="_blank"
+                rel="noopener"><svg class="i" aria-hidden="true"><use href="#i-android" /></svg>Download the app</a>
+        </section>
+    </main>
 
-            <div class="footer">
-                <p>Powered by <strong>DITA App</strong> &bull; Daystar University</p>
-                <p>Get the full experience on Android. <a
-                        href="https://play.google.com/store/apps/details?id=com.dita.mobile" target="_blank"
-                        rel="noopener">Download the app</a></p>
-            </div>
-        </main>
-    </div>
+    <footer class="foot">Powered by <strong>DITA App</strong> · Daystar University{% if not exams %}<span class="narrow"><br><a
+                href="https://play.google.com/store/apps/details?id=com.dita.mobile" target="_blank" rel="noopener">Get the Android app</a></span>{% endif %}</footer>
 
-    <!-- ===== MOBILE TAB BAR ===== -->
     <nav class="tabbar" aria-label="Main">
-        <button type="button" class="tab" id="tab-search"
-            onclick="window.scrollTo({top:0});document.getElementById('search-input').focus()"><svg class="i" aria-hidden="true">
-                <use href="#i-search" />
-            </svg>Search</button>
-        <button type="button" class="tab" id="tab-exams"
-            onclick="document.getElementById('results').scrollIntoView()"><svg class="i" aria-hidden="true">
-                <use href="#i-cal" />
-            </svg>Exams</button>
-        <button type="button" class="tab" onclick="openSyncModal()"><svg class="i" aria-hidden="true">
-                <use href="#i-sync" />
-            </svg>Sync</button>
+        <button type="button" class="tab{% if not exams %} on{% endif %}" id="tab-search"><svg class="i" aria-hidden="true"><use href="#i-search" /></svg><span>Search</span></button>
+        <button type="button" class="tab{% if exams %} on{% endif %}" id="tab-exams"><svg class="i" aria-hidden="true"><use href="#i-cal" /></svg><span>Exams</span></button>
+        <button type="button" class="tab" onclick="openSyncModal()"><svg class="i" aria-hidden="true"><use href="#i-sync" /></svg><span>Sync</span></button>
     </nav>
 
-    <!-- ===== PORTAL SYNC DIALOG ===== -->
     <div id="sync-modal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="sync-title">
         <div class="sheet">
             <div class="sheet-top">
-                <div>
-                    <h2 id="sync-title">Sync from portal</h2>
-                    <p>Sign in with your student portal details to load your exams automatically.</p>
-                </div>
-                <button type="button" class="x" onclick="closeSyncModal()" aria-label="Close"><svg class="i" aria-hidden="true">
-                        <use href="#i-x" />
-                    </svg></button>
+                <h2 id="sync-title">Sync from portal</h2>
+                <button type="button" class="x" onclick="closeSyncModal()" aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x" /></svg></button>
             </div>
-
-            <div class="sheet-body">
-                <div id="sync-form-content">
-                    <div class="mfield">
-                        <label for="portal-user">Admission number</label>
-                        <input type="text" id="portal-user" placeholder="e.g. 22-0001" autocomplete="username">
-                    </div>
-                    <div class="mfield">
-                        <label for="portal-pass">Portal password</label>
-                        <input type="password" id="portal-pass" placeholder="Enter your password"
-                            autocomplete="current-password">
-                    </div>
-                    <div class="actions">
-                        <button type="button" class="btn btn-cancel" onclick="closeSyncModal()">Cancel</button>
-                        <button type="button" id="btn-do-sync" class="btn btn-confirm" onclick="initiateSync()">Start
-                            sync</button>
-                    </div>
-                    <p class="privacy"><svg class="i" aria-hidden="true">
-                            <use href="#i-lock" />
-                        </svg>Your password is never stored. It is only used to fetch your timetable.</p>
+            {# The fields have no name, so the password can never end up in the address bar #}
+            <form id="sync-form-content" onsubmit="initiateSync(event)">
+                <p class="lead">Sign in with your student portal details and we'll load your exams automatically.</p>
+                <label for="portal-user">Admission number</label>
+                <div class="field"><svg class="i" aria-hidden="true"><use href="#i-user" /></svg>
+                    <input type="text" id="portal-user" placeholder="e.g. 22-0001" autocomplete="username"></div>
+                <label for="portal-pass">Portal password</label>
+                <div class="field"><svg class="i" aria-hidden="true"><use href="#i-lock" /></svg>
+                    <input type="password" id="portal-pass" placeholder="Enter your password" autocomplete="current-password"></div>
+                <p class="safe"><svg class="i" aria-hidden="true"><use href="#i-shield" /></svg>Your password is never stored. It is only used once to fetch your timetable.</p>
+                <div class="actions">
+                    <button type="button" class="btn btn-soft" onclick="closeSyncModal()">Cancel</button>
+                    <button type="submit" id="btn-do-sync" class="btn btn-navy"><svg class="i" aria-hidden="true"><use href="#i-sync" /></svg>Start sync</button>
                 </div>
-
-                <div id="sync-loading-content" style="display:none;text-align:center;padding:16px 0">
-                    <div class="spinner"></div>
-                    <p id="sync-progress-text" style="font-weight:600;color:var(--primary);margin:0 0 4px">Signing in to
-                        the portal…</p>
-                    <p style="font-size:13px;color:var(--sub);margin:0">This can take up to 20 seconds.</p>
-                </div>
-
-                <div id="sync-status"></div>
+                <p class="takes">Takes up to 20 seconds</p>
+            </form>
+            <div id="sync-loading-content">
+                <div class="spinner"></div>
+                <p id="sync-progress-text" role="status" style="font-weight:600">Signing in to the portal…</p>
+                <p class="takes">Takes up to 20 seconds</p>
             </div>
+            <div id="sync-status" role="alert"></div>
         </div>
     </div>
 
@@ -1089,6 +340,7 @@
 
         function openSyncModal() {
             modal.style.display = 'flex';
+            document.body.style.overflow = 'hidden';
             clearStatus();
             showForm();
             setTimeout(() => userInput.focus(), 50);
@@ -1097,6 +349,7 @@
         function closeSyncModal() {
             if (syncBtn.disabled) return; // no closing during an active sync
             modal.style.display = 'none';
+            document.body.style.overflow = '';
             passInput.value = '';
             clearStatus();
         }
@@ -1109,7 +362,9 @@
             return `Portal sync failed (error ${status}). Please try again.`;
         }
 
-        async function initiateSync() {
+        async function initiateSync(event) {
+            event.preventDefault();
+            if (syncBtn.disabled) return;
             const user = userInput.value.trim();
             const pass = passInput.value;
 
@@ -1351,11 +606,10 @@
             setTimeout(() => URL.revokeObjectURL(url), 1000);
 
             const btn = document.getElementById('btn-cal-all');
-            const label = btn && btn.querySelector('span');
-            if (label) {
+            if (btn) {
                 clearTimeout(btn._resetTimer);
-                label.textContent = 'Downloaded';
-                btn._resetTimer = setTimeout(() => { label.textContent = 'Download all (.ics)'; }, 2000);
+                btn.classList.add('done');
+                btn._resetTimer = setTimeout(() => btn.classList.remove('done'), 2000);
             }
         }
 
@@ -1370,20 +624,25 @@
             }
         });
 
-        // Mobile tab state: highlight the section in view; jump to results after a search
-        (function () {
-            const hasCodes = new URLSearchParams(location.search).has('codes');
-            const tabS = document.getElementById('tab-search'), tabE = document.getElementById('tab-exams');
-            const results = document.getElementById('results');
-            function setTab() {
-                const inResults = results.getBoundingClientRect().top < window.innerHeight * 0.5;
-                tabE.classList.toggle('on', inResults);
-                tabS.classList.toggle('on', !inResults);
-            }
-            if (window.matchMedia('(max-width:900px)').matches && hasCodes) results.scrollIntoView();
-            window.addEventListener('scroll', setTab, { passive: true });
-            setTab();
-        })();
+        // Phone tab bar: "Exams" is lit once there are results, "Search" while typing codes
+        const tabSearch = document.getElementById('tab-search');
+        const tabExams = document.getElementById('tab-exams');
+        const searchInput = document.getElementById('search-input');
+
+        function lightTab(tab) {
+            tabSearch.classList.toggle('on', tab === tabSearch);
+            tabExams.classList.toggle('on', tab === tabExams);
+        }
+
+        tabSearch.addEventListener('click', () => {
+            window.scrollTo({ top: 0 });
+            searchInput.focus();
+            lightTab(tabSearch);
+        });
+        tabExams.addEventListener('click', () => {
+            document.getElementById('results').scrollIntoView();
+            lightTab(tabExams);
+        });
     </script>
 </body>
 

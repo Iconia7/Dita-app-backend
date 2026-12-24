@@ -1,10 +1,12 @@
 import re
+from zipfile import BadZipFile
 
 from django.contrib.admin.views.decorators import staff_member_required
 from django.core.files.storage import FileSystemStorage
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Max, Min, Q
 from django.shortcuts import render
+from django.utils import timezone
 
 from rest_framework import status, viewsets
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
@@ -13,7 +15,7 @@ from rest_framework.response import Response
 
 from apps.permissions import IsStaffOrReadOnly
 from config.utils import process_exam_excel, process_nursing_exam_docx
-from .models import AppConfig, AppUpdate, Exam, Resource, Semester, Task
+from .models import AppConfig, AppUpdate, Exam, Resource, Semester, Task, TimetableUpload
 from .serializers import (
     AppConfigSerializer, AppUpdateSerializer, ExamSerializer,
     ResourceSerializer, SemesterSerializer, TaskSerializer
@@ -146,81 +148,104 @@ class ResourceViewSet(viewsets.ModelViewSet):
     permission_classes = [IsStaffOrReadOnly]
 
 
+MAX_TIMETABLE_MB = 10
+
+
 @staff_member_required
 def upload_timetable(request):
     """
-    View function to handle the upload of an Excel (.xlsx) or Word (.docx) file containing exam timetable data.
-    Staff only: an Excel upload replaces every exam.
-    - Excel files: Clears the entire Exam database and imports fresh data.
-    - Word files (Nursing): Appends the new exams to the existing database without clearing.
+    Page where staff upload the exam timetable.
+    - Excel (.xlsx) replaces every exam.
+    - Word (.docx, Nursing) adds its exams to the existing ones.
     """
-    context = {}
-    if request.method == "POST" and request.FILES.get("myfile"):
-        myfile = request.FILES["myfile"]
-        filename_lower = myfile.name.lower()
-        
-        fs = FileSystemStorage()
-        filename = fs.save(myfile.name, myfile)
-        file_path = fs.path(filename)
-        
+    context = {"max_mb": MAX_TIMETABLE_MB}
+    if request.method == "POST":
         try:
-            # 1. Choose Parser based on extension
-            if filename_lower.endswith(('.xlsx', '.xls')):
-                exams_data = process_exam_excel(file_path)
-                # Excel acts as the "Master" timetable - it replaces everything
-                replaces_all = True
-
-            elif filename_lower.endswith('.docx'):
-                exams_data = process_nursing_exam_docx(file_path)
-                replaces_all = False
-                # Word (Nursing) acts as a supplement - DO NOT delete existing exams
-                
-            else:
-                raise Exception("Unsupported file format. Please upload an Excel (.xlsx) or Word (.docx) file.")
-
-            # 2. Process and Save
-            exam_objects = [
-                Exam(
-                    course_code=item["course_code"],
-                    title=item["title"],
-                    date=item["date"],
-                    end_time=item["end_time"],
-                    venue=item["venue"],
-                    duration_hours=item["duration_hours"],
-                )
-                for item in exams_data
-            ]
-            
-            if exam_objects:
-                # Together, so a bad file never leaves students without a timetable
-                with transaction.atomic():
-                    if replaces_all:
-                        Exam.objects.all().delete()
-                    Exam.objects.bulk_create(exam_objects)
-                context["success"] = f"Success! Imported {len(exam_objects)} exams."
-            else:
-                context["info"] = "No valid exam entries found in the file."
-                
+            context["saved"] = _import_timetable(request.FILES.get("myfile"), request.user)
         except Exception as e:
-            context["error"] = f"Error: {str(e)}"
-        finally:
-            # Ensure cleanup happens even on error
-            if fs.exists(filename):
-                fs.delete(filename)
-                
+            context["error"] = str(e) or "The file could not be read."
+    context["last_upload"] = TimetableUpload.objects.first()
     return render(request, "upload.html", context)
 
 
+def _import_timetable(myfile, user):
+    """Save the exams in an uploaded file. Raises with a message for staff when nothing was changed."""
+    if not myfile:
+        raise ValueError("Choose a file first.")
+    if myfile.size > MAX_TIMETABLE_MB * 1024 * 1024:
+        raise ValueError(f"That file is larger than {MAX_TIMETABLE_MB} MB.")
+    name = myfile.name.lower()
+    if name.endswith(".xlsx"):
+        parse, replaces_all = process_exam_excel, True
+    elif name.endswith(".docx"):
+        parse, replaces_all = process_nursing_exam_docx, False
+    else:
+        raise ValueError("Choose an Excel (.xlsx) or Word (.docx) file.")
+
+    fs = FileSystemStorage()
+    filename = fs.save(myfile.name, myfile)
+    try:
+        exams_data = parse(fs.path(filename))
+    except BadZipFile:
+        raise ValueError("That file is damaged, or it isn't a real Excel or Word file.")
+    finally:
+        fs.delete(filename)
+    if not exams_data:
+        raise ValueError("No exams were found in that file.")
+
+    # Together, so a bad file never leaves students without a timetable
+    with transaction.atomic():
+        if replaces_all:
+            Exam.objects.all().delete()
+        Exam.objects.bulk_create(
+            Exam(
+                course_code=item["course_code"],
+                title=item["title"],
+                date=item["date"],
+                end_time=item["end_time"],
+                venue=item["venue"],
+                duration_hours=item["duration_hours"],
+            )
+            for item in exams_data
+        )
+        return TimetableUpload.objects.create(
+            file_name=myfile.name[:255],
+            replaced_all=replaces_all,
+            exam_count=len(exams_data),
+            uploaded_by=user,
+        )
+
+
+def _exam_period():
+    """The months the timetable covers, such as 'December 2026' or 'November – December 2026'."""
+    span = Exam.objects.aggregate(first=Min("date"), last=Max("date"))
+    if not span["last"]:
+        return ""
+    first, last = timezone.localtime(span["first"]), timezone.localtime(span["last"])
+    months = (last.year - first.year) * 12 + last.month - first.month
+    if months == 0 or months > 3:  # a longer span means leftovers from an older timetable
+        return f"{last:%B %Y}"
+    return f"{first:%B} – {last:%B %Y}" if first.year == last.year else f"{first:%B %Y} – {last:%B %Y}"
+
+
+def _next_paper(exams):
+    """How long until the student's next paper, or None when all are done. `exams` is in date order."""
+    now = timezone.now()
+    for number, exam in enumerate(exams):
+        if exam.date > now:
+            days = (timezone.localdate(exam.date) - timezone.localdate(now)).days
+            label = "First paper" if number == 0 else "Next paper"
+            if days < 2:
+                return {"label": label, "when": "tomorrow" if days else "today"}
+            return {"label": f"{label} in", "when": f"{days} days"}
+    return None
+
+
 def public_exam_search(request):
-    """
-    View function to handle public exam search based on course codes provided as query parameters.
-    The view processes the input, constructs a database query to filter exams by course code, and renders the results in a template.
-    """
-    exams = []
-    query = request.GET.get("codes", "")
-    if query:
-        exams = exams_matching_codes(normalize_course_codes(query.split(",")))
-    return render(request, "exam_search.html", {"exams": exams})
+    """Public page where anyone finds exams by unit code, given as ?codes=ACS401,MAT212."""
+    exams = list(exams_matching_codes(normalize_course_codes(request.GET.get("codes", "").split(","))))
+    context = {"exams": exams, "period": _exam_period(), "next_paper": _next_paper(exams)}
+    return render(request, "exam_search.html", context)
 
 
 @api_view(["GET"])

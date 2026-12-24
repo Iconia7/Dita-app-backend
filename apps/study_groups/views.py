@@ -73,7 +73,7 @@ class StudyGroupViewSet(viewsets.ModelViewSet):
 @permission_classes([AllowAny])
 def group_landing_page(request, group_id):
     """
-    View function for rendering the landing page of a study group, displaying group details and providing links to download the Dita app for both Android and iOS platforms.
+    View function for rendering the landing page of a study group, displaying group details and providing a link to download the DITA app for Android.
     The view checks if the specified study group exists and renders the appropriate template based on the existence of the group.
     """
     try:
@@ -81,7 +81,6 @@ def group_landing_page(request, group_id):
         context = {
             "group": group,
             "app_download_url": "https://play.google.com/store/apps/details?id=com.dita.mobile",
-            "app_store_url": "https://apps.apple.com/app/dita/id123456789",
         }
         return render(request, "api/group_landing.html", context)
     except StudyGroup.DoesNotExist:

@@ -1,4 +1,5 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
+from datetime import timezone as dt_timezone
 from unittest import mock
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -6,7 +7,7 @@ from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.academics.models import Exam, Resource, Task
+from apps.academics.models import Exam, Resource, Task, TimetableUpload
 from apps.community.models import CommunityPost
 from apps.events.models import Announcement, Event
 from apps.users.models import User
@@ -100,5 +101,43 @@ class TimetableUploadTests(TestCase):
             "duration_hours": 2,
         }
         with mock.patch("apps.academics.views.process_exam_excel", return_value=[exam]):
-            self.upload()
+            page = self.upload().content.decode()
         self.assertEqual([e.course_code for e in Exam.objects.all()], ["MAT212"])
+        saved = TimetableUpload.objects.first()
+        self.assertEqual((saved.file_name, saved.exam_count, saved.replaced_all), ("exams.xlsx", 1, True))
+        self.assertIn("Timetable updated", page)
+        self.assertIn("Last update:", page)
+
+    def test_wrong_or_oversized_files_change_nothing(self):
+        self.client.force_login(User.objects.create(username="staff", is_staff=True))
+        page = self.client.post("/upload-timetable/", {"myfile": SimpleUploadedFile("a.pdf", b"x")}).content.decode()
+        self.assertIn("Choose an Excel", page)
+        with mock.patch("apps.academics.views.MAX_TIMETABLE_MB", 0):
+            self.assertIn("larger than", self.upload().content.decode())
+        self.assertIn("That file is damaged", self.upload().content.decode())
+        self.assertEqual(Exam.objects.count(), 1)
+        self.assertFalse(TimetableUpload.objects.exists())
+
+
+class ExamPageTests(TestCase):
+    def page(self, *days):
+        for n, day in enumerate(days):
+            Exam.objects.create(course_code=f"ACS40{n}A", date=timezone.now() + timedelta(days=day), venue="ICT")
+        return self.client.get("/public/exams/?codes=ACS").content.decode()
+
+    def test_countdown_to_the_first_paper(self):
+        page = self.page(3, 9)
+        self.assertIn("First paper in <strong>3 days", page)
+        self.assertIn("ACS 400A", page)
+
+    def test_countdown_to_the_next_paper(self):
+        self.assertIn("Next paper <strong>tomorrow", self.page(-2, 1))
+
+    def test_no_countdown_after_the_last_paper(self):
+        self.assertNotIn(" paper <strong>", self.page(-2))
+
+    def test_months_of_the_timetable(self):
+        self.assertNotIn(" exams</p>", self.client.get("/public/exams/").content.decode())
+        for month in (11, 12):
+            Exam.objects.create(course_code="A1", date=datetime(2026, month, 9, tzinfo=dt_timezone.utc), venue="ICT")
+        self.assertIn("November – December 2026 exams", self.client.get("/public/exams/").content.decode())

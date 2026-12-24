@@ -1,0 +1,86 @@
+{# Shared look of the public web pages: fonts, colours, buttons and icons #}
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#003366">
+<link rel="icon" type="image/png" href="/static/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+    :root {
+        --navy: #003366;
+        --gold: #F4C23B;
+        --bg: #EDF0F5;
+        --card: #fff;
+        --text: #0E1726;
+        --sub: #4F5D73;
+        --faint: #6B778B;
+        --track: #DEE5EF;
+        --line: #D9DFE9;
+        --danger: #A03A20;
+        --display: 'Bricolage Grotesque', 'Inter', system-ui, sans-serif;
+        --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        --sab: env(safe-area-inset-bottom, 0px);
+        --sat: env(safe-area-inset-top, 0px);
+    }
+
+    * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent }
+
+    body {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        font: 400 15px/1.5 var(--sans);
+        background: var(--bg);
+        color: var(--text);
+        -webkit-font-smoothing: antialiased
+    }
+
+    button, input { font: inherit; color: inherit }
+    button { border: 0; cursor: pointer }
+    a { color: inherit }
+    h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.2; letter-spacing: -.01em }
+    h1 { font-weight: 800; letter-spacing: -.03em }
+    :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px }
+    [hidden] { display: none !important }
+
+    .i {
+        width: 1.25em;
+        height: 1.25em;
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round
+    }
+
+    .wordmark { display: block; width: 75px; height: auto }
+
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        min-height: 48px;
+        padding: 0 22px;
+        border-radius: 16px;
+        font-weight: 700;
+        text-align: center;
+        text-decoration: none;
+        transition: filter .15s
+    }
+
+    .btn:hover { filter: brightness(1.06) }
+    .btn-gold { background: var(--gold); color: var(--text) }
+    .btn-navy { background: var(--navy); color: #fff }
+    .btn-soft { background: var(--bg); color: var(--text) }
+    .btn-line { background: var(--card); color: var(--navy); box-shadow: inset 0 0 0 1.5px var(--navy) }
+
+    .foot { padding: 28px 20px; text-align: center; font-size: 13px; color: var(--sub) }
+    .foot strong { color: var(--text) }
+
+    @media (prefers-reduced-motion: reduce) {
+        * { animation-duration: .01ms !important; transition: none !important }
+    }
+</style>
